@@ -1543,6 +1543,7 @@ function Add-EnvSpec([string]$spec, [string]$from) {
     if ($n -eq 'BRILLIANCE_MODEL_DRAFT') { throw "${from}: ${n}: the drafter check sets it (THE DRAFTER: -NoPrompt, -Fetch)" }
     if ($n -eq 'BRILLIANCE_MODEL_SIDECAR') { throw "${from}: ${n}: -Sidecar and the sidecar check set it (THE SIDECAR: -Fetch)" }
     if ($n -eq 'BRILLIANCE_MODEL_ADAPTER') { throw "${from}: ${n}: the Looper adapter check sets it (THE LOOPER ADAPTER: -Fetch); point looper-adapter: at your file instead" }
+    if ($from -eq '-Env' -and $n -ieq 'BRILLIANCE_DS41_CONF' -and $v -ieq 'adjacent') { throw "${from}: $n=adjacent is the profile's marker for a verified dspark-conf.bin beside the model; give its full path with -Env" }
     if ($n -eq 'BRILLIANCE_MODEL_TEMPLATE') { throw "${from}: ${n}: the chat template check sets it (THE CHAT TEMPLATE: -Fetch); point override-chat-template: at your file instead" }
     if ($n -match 'KEY|TOKEN|SECRET|PASSWORD') { throw "${from}: $n looks like a secret, and these values are printed and (with -Install) readable by local users. A key goes through -ApiKey env:NAME" }
     if (-not $v) { throw "${from}: $n has no value" }
@@ -1556,7 +1557,12 @@ foreach ($l in $lines) {
   if ($l -match '^\s*#\s*brilliance-env\s*:(.*)$') { Add-EnvSpec $Matches[1] "the profile $profileLeaf" }
 }
 foreach ($e in $Env) { Add-EnvSpec $e '-Env' }
-foreach ($n in $envOrder) { Write-Host "serve: environment $n=$($envSet[$n]) (from $($envFrom[$n]))" }
+foreach ($n in $envOrder) {
+  # The profile's adjacent marker is a launcher instruction, not a value for radiance: it is
+  # resolved to a verified path (or removed) after -Model/-Fetch and printed there.
+  if ($n -ieq 'BRILLIANCE_DS41_CONF' -and $envSet[$n] -ieq 'adjacent' -and $envFrom[$n] -match '^the profile ') { continue }
+  Write-Host "serve: environment $n=$($envSet[$n]) (from $($envFrom[$n]))"
+}
 
 # -Fetch. The profile's `# brilliance-fetch: <owner/repo> <revision> [<file>]` line names what; the
 # store (-ModelDir, BRILLIANCE_HF_CACHE, radiance's own cache) where. hfget.ps1 runs in this console,
@@ -2324,6 +2330,39 @@ foreach ($s in $served) {
   $msg = Format-Deprecated $hit $label
   if ($hit.Entry.Act -eq 'refuse' -and ($served.Count -eq 1 -or $s.PSObject.Properties['From'])) { throw $msg }
   Write-Host "serve: note: $msg"
+}
+# The tuned DeepSeek 4.1 V2 profiles (equal and uneven PCIe links) opt in to the trained DSpark
+# confidence head with `# brilliance-env: BRILLIANCE_DS41_CONF=adjacent`. That exact profile marker
+# is resolved here, after -Model/-Fetch, to the verified dspark-conf.bin beside the effective single
+# model; radiance and a service get the path, never the marker. Missing or mismatched: warn and
+# remove it, so radiance uses its built-in confidence. An explicit -Env path override stands.
+$ds41Key = @($envOrder | Where-Object { $_ -ieq 'BRILLIANCE_DS41_CONF' }) | Select-Object -First 1
+if ($ds41Key -and $envSet[$ds41Key] -ieq 'adjacent' -and $envFrom[$ds41Key] -match '^the profile ') {
+  $ds41Path = $(if ($served.Count -eq 1) { Find-BesideModel $served[0].Name 'dspark-conf.bin' } else { $null })
+  $ds41Ok = $false
+  $ds41Len = 0
+  if ($ds41Path) {
+    $ds41Len = (Get-Item -LiteralPath $ds41Path).Length
+    if ($ds41Len -eq 537616 -and
+        (Get-FileHash -Algorithm SHA256 -LiteralPath $ds41Path).Hash -ieq '17c15eada98032d3f87f1a34f71309a300958577066318ff1ea1f3fa12b23837') {
+      $ds41Ok = $true
+    }
+  }
+  if ($ds41Ok) {
+    $envSet[$ds41Key] = $ds41Path
+    $envFrom[$ds41Key] = "the profile $profileLeaf's dspark-conf.bin"
+    Write-Host "serve: environment $($ds41Key)=$ds41Path (from $($envFrom[$ds41Key]); SHA-256 verified)"
+  } else {
+    $ds41Why = $(if (-not $ds41Path) { 'no dspark-conf.bin is beside the model' }
+                 elseif ($ds41Len -ne 537616) { "it is $ds41Len bytes, not 537616" }
+                 else { 'its SHA-256 does not match the verified head' })
+    Write-Host "serve: WARNING: $($ds41Key) in $profileLeaf needs the verified dspark-conf.bin beside the model; $ds41Why. Removing the setting; built-in confidence is used."
+    $null = $envOrder.Remove($ds41Key)
+    $envSet.Remove($ds41Key)
+    $envFrom.Remove($ds41Key)
+    # Mask any BRILLIANCE_DS41_CONF left in the caller's shell so the child uses built-in confidence.
+    $serverEnv['BRILLIANCE_DS41_CONF'] = $null
+  }
 }
 # Resolve after file and companion overrides so estimates and starts see the
 # same container. The normal engine still owns architecture claims and ABI checks.

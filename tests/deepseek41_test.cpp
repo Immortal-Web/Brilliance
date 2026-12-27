@@ -839,8 +839,19 @@ TEST(ds41_quantised_heads_use_gemm_weight_planes_and_return_fp32_logits) {
         CHECK_EQ(scale.span_lo, m.g.vocab_off);
         CHECK_EQ(scale.span_hi, m.g.vocab_off + m.g.n_vocab);
         CHECK_EQ(m.g.n_vocab, rank == 5 ? 21120 : 21632);
-        CHECK_EQ(b.bufs[m.head_bf16 - 1].d.shape[0], 128);
+        /* IQ8R (group 256) declares its head at the 64-row slice bound; group 128 keeps the
+         * full max_out_rows plane. DSpark's Q is 10 here, inside the slice. */
+        CHECK_EQ(b.bufs[m.head_bf16 - 1].d.shape[0], group == 128 ? 128 : 64);
         CHECK_EQ(b.bufs[d.head_bf16 - 1].d.shape[0], d.Q);
+        if (group == 256) {
+            CHECK_EQ(b.bufs[m.head_q8 - 1].d.shape[0], 64);
+            CHECK_EQ(b.bufs[m.head_s8 - 1].d.shape[0], 64);
+            const auto* cast = b.op_of(m.head_cast);
+            REQUIRE(cast);
+            CHECK(in(cast->reads, m.logit_input));
+            CHECK(in(cast->reads, m.head_q8));
+            CHECK(in(cast->reads, m.head_s8));
+        }
         RadBuilder small;
         small.kv_block = 2;
         small.encs = b.encs;
@@ -896,6 +907,144 @@ TEST(ds41_quantised_heads_use_gemm_weight_planes_and_return_fp32_logits) {
             REQUIRE_EQ(cast.opd.size(), 2u);
             CHECK_EQ(cast.opd[0].handle, args[4].handle);
             CHECK_EQ(cast.opd[1].handle, p == 0 ? m.logits : d.logits);
+        }
+    }
+}
+
+/* At 16 slots (max_spec 5) one DeepSeek 1214 V2 step asks for 96 trunk logit rows and 80 DSpark
+ * query rows; IQ8R's narrow gemm_nt_q kernel caps M at 64. The head declares its quantiser,
+ * GEMM and cast at one 64-row slice and issue_head repeats the three ops per slice (64 + 32 and
+ * 64 + 16), reusing the scratch planes while rad_op_reads on the cast keeps the input, codes and
+ * scales live through the last cast against the logits planes that overlap later slices. */
+TEST(ds41_iq8r_sliced_logits_cover_16_slots_within_the_64_row_head_bound) {
+    Ds41Meta dm(2, false, true, 3, false, 3, 5);
+    dm.meta.n_vocab = 129280;
+    MetaKV mk(dm.meta);
+    mk.set("deepseek41.expert_count", "16");   /* 4 even whole experts per rank at TP4, trunk + draft */
+    mk.m.n_expert = 16;
+    for (int rank = 0; rank < 4; ++rank) {
+        auto c = ds41_ctx(RAD_BF16, rank, 4);
+        c.max_seqs = 16;
+        c.max_spec = 5;
+        c.max_tok = 96;    /* 16 * (5 + 1) = 96 main rows, 16 * 5 = 80 draft rows */
+        RadBuilder b;
+        b.kv_block = 2;
+        ds41_encs(b);
+        const auto iq8r = rad_enc_iq8r();
+        b.encs.emplace_back("output.weight", iq8r);
+        b.encs.emplace_back("dspark.fc.weight", iq8r);
+        REQUIRE_EQ(deepseek41::declare(&b, mk.meta(), &c), RAD_OK);
+        const auto& m = *deepseek41::models[rank];
+        const auto& d = m.dsp;
+        REQUIRE(d.on && m.head_op && d.head && m.head_cast && d.head_cast);
+        CHECK_EQ(m.ne_rank, 4);
+        CHECK_EQ(d.ne_rank, 4);
+        CHECK_EQ(m.g.max_logit_rows, 96);
+        CHECK_EQ(d.Q, 80);
+        const int64_t D = m.c.n_embd, V = m.g.n_vocab;
+        const auto* head = b.op_of(m.head_op);
+        const auto* dhead = b.op_of(d.head);
+        REQUIRE(head && dhead);
+        CHECK_EQ(head->op, "gemm_nt_q");
+        CHECK_EQ(dhead->op, "gemm_nt_q");
+        CHECK_EQ(pint(head, "N"), V);
+        CHECK_EQ(pint(head, "K"), D);
+        CHECK_EQ(pint(head, "group"), 256);
+        CHECK_EQ(pstr(head, "dtype"), "i8a8h");
+        REQUIRE(param(head, "M") && param(dhead, "M"));
+        CHECK_EQ(param(head, "M")->ihi, 64);
+        CHECK_EQ(param(dhead, "M")->ihi, 64);
+        CHECK_EQ(b.bufs[m.head_bf16 - 1].d.shape[0], 64);
+        CHECK_EQ(b.bufs[m.head_q8 - 1].d.shape[0], 64);
+        CHECK_EQ(b.bufs[m.head_s8 - 1].d.shape[0], 64);
+        CHECK_EQ(b.bufs[m.head_q8 - 1].d.shape[1], D);
+        CHECK_EQ(b.bufs[m.head_s8 - 1].d.shape[1], D / 256);
+        CHECK_EQ(b.bufs[d.head_bf16 - 1].d.shape[0], 64);
+        CHECK_EQ(b.bufs[d.head_q8 - 1].d.shape[0], 64);
+        CHECK_EQ(b.bufs[d.head_s8 - 1].d.shape[0], 64);
+        const auto* mc = b.op_of(m.head_cast);
+        const auto* dc = b.op_of(d.head_cast);
+        REQUIRE(mc && dc);
+        CHECK(in(mc->reads, m.logit_input));
+        CHECK(in(mc->reads, m.head_q8));
+        CHECK(in(mc->reads, m.head_s8));
+        CHECK(in(mc->writes, m.logits));
+        CHECK(in(dc->reads, d.rows));
+        CHECK(in(dc->reads, d.head_q8));
+        CHECK(in(dc->reads, d.head_s8));
+        CHECK(in(dc->writes, d.logits));
+        const auto trunk = kit(b, std::vector<int>(16, 6), {});
+        const auto context = context_pass(b, *trunk);
+        const auto query = query_pass(b, 16, 5, 5);
+        const auto steps = run_passes(b, deepseek41::step, { trunk.get(), context.get(), query.get() },
+                                      rank, 4);
+        REQUIRE(steps_ok(steps));
+        auto check_slices = [&](const RadCtx& st, rad_op gemm, rad_op cast, rad_buf input,
+                                rad_buf output, rad_buf temp, rad_buf q8, rad_buf s8,
+                                rad_buf w, int64_t rows) {
+            const auto& wire = m.qops.at(gemm);
+            REQUIRE(wire.sliced);
+            CHECK_EQ(wire.codes, q8);
+            CHECK_EQ(wire.scales, s8);
+            const auto* qop = b.op_of(wire.op);
+            REQUIRE(qop && qop->op == "had_quant_act_i8g");
+            CHECK_EQ(pint(qop, "group"), 256);
+            CHECK_EQ(pint(qop, "n"), D);
+            REQUIRE(param(qop, "M"));
+            CHECK_EQ(param(qop, "M")->ihi, 64);
+            const auto& issues = st.issues;
+            int slices = 0;
+            for (size_t i = 0; i < issues.size(); ++i) {
+                if (issues[i].op != gemm) continue;
+                const int64_t first = (int64_t)slices * 64;
+                const int64_t part = std::min<int64_t>(64, rows - first);
+                REQUIRE(i >= 1 && i + 1 < issues.size());
+                const RecIssue& q = issues[i - 1];
+                const RecIssue& g = issues[i];
+                const RecIssue& cc = issues[i + 1];
+                CHECK_EQ(q.op, wire.op);
+                CHECK_EQ(q.n, part);
+                CHECK_EQ(g.n, part);
+                CHECK_EQ(cc.op, cast);
+                CHECK_EQ(cc.n, part);
+                REQUIRE_EQ(q.opd.size(), 3u);
+                CHECK_EQ(q.opd[0].handle, input);
+                CHECK_EQ(q.opd[0].offset, first * D);
+                CHECK_EQ(q.opd[0].rows, part);
+                CHECK_EQ(q.opd[1].handle, q8);
+                CHECK_EQ(q.opd[1].rows, part);
+                CHECK_EQ(q.opd[2].handle, s8);
+                CHECK_EQ(q.opd[2].rows, part);
+                REQUIRE_EQ(g.opd.size(), 7u);
+                CHECK_EQ(g.opd[0].handle, q8);
+                CHECK_EQ(g.opd[1].handle, s8);
+                CHECK_EQ(g.opd[2].handle, w);
+                CHECK_EQ(g.opd[3].handle, m.wsc.at(w));
+                CHECK_EQ(g.opd[4].handle, temp);
+                CHECK_EQ(g.opd[4].rows, part);
+                REQUIRE_EQ(cc.opd.size(), 2u);
+                CHECK_EQ(cc.opd[0].handle, temp);
+                CHECK_EQ(cc.opd[1].handle, output);
+                CHECK_EQ(cc.opd[1].offset, first * V);
+                CHECK_EQ(cc.opd[1].rows, part);
+                for (const RecIssue* is : { &q, &g, &cc })
+                    for (const auto& od : is->opd)
+                        if (od.kind == RAD_OPK_BUF && od.handle)
+                            CHECK(operand_fits(b.bufs[od.handle - 1].d.shape,
+                                               b.bufs[od.handle - 1].d.rank, od));
+                ++slices;
+            }
+            CHECK_EQ(slices, (int)((rows + 63) / 64));
+        };
+        check_slices(*steps[0], m.head_op, m.head_cast, m.logit_input, m.logits,
+                     m.head_bf16, m.head_q8, m.head_s8, m.head, 96);
+        check_slices(*steps[2], d.head, d.head_cast, d.rows, d.logits,
+                     d.head_bf16, d.head_q8, d.head_s8, m.head, 80);
+        for (const std::string& f : lint_step(b, view(steps))) {
+            bool ours = false;
+            for (const char* n : { "head_bf16", "head_q8", "head_s8", "logit_input", "logits" })
+                ours |= f.find(n) != std::string::npos;
+            CHECK(!ours);
         }
     }
 }

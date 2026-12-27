@@ -17,9 +17,13 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#if defined(_WIN32)
+#include <windows.h>   /* UTF-8 -> wide path for BRILLIANCE_DS41_CONF */
+#endif
 #include <vector>
 
 
@@ -162,6 +166,7 @@ int Engine::step_state_init() {
      * event a round (depth_rule_setup, which a warm retune runs again). */
     depth_slots_ = n_slot;
     RAD_TRY(depth_rule_setup(cfg_, n_slot, /*alloc=*/true));
+    RAD_TRY(depth_mode_init(cfg_, n_slot));
 
     /* The host reads device-written pinned buffers (slots_host_, so.rb, couple_readback_,
      * stream_ctl_p_, pooled_host_, score_host) on the strength of step_end_ and tok_end_.
@@ -306,6 +311,7 @@ int Engine::depth_rule_setup(const Config& c, int64_t n_slot, bool alloc) {
     }
     depth_row_.assign((size_t)n_slot, DraftDepthRow{});
     depth_of_.assign((size_t)n_slot, 0);
+    depth_exact_.assign((size_t)n_slot, 0);
     if (depth_block_)
         RAD_INFO("draft depth adaptive (block): the next verify carries 1..%d of the block's "
                  "draft(s), position j while the product of the walk's %s probabilities %s is "
@@ -359,6 +365,7 @@ void Engine::step_state_fini() {
     if (depth_rb_) rad_dev_free(depth_rb_, RAD_MEM_HOST_PINNED);
     depth_rb_ = nullptr;
     for (RadEvent& e : depth_ev_) { if (e) rad_event_destroy(e); e = nullptr; }
+    depth_mode_fini();
     if (depth_log_) std::fclose(depth_log_);
     depth_log_ = nullptr;
     sched_.clear_tps_pending();
@@ -370,6 +377,227 @@ void Engine::step_state_fini() {
     step_end_ = nullptr;
     if (tok_end_) rad_event_destroy(tok_end_);
     tok_end_ = nullptr;
+}
+
+/* ------------------------------------------------------------------ opt-in DSpark depth modes
+ *
+ * DeepSeek 1214 V2 DSpark only; off unless the matching env opt-in is set. The two modes are
+ * mutually exclusive, never change the acceptance check, and never commit an unverified draft:
+ *
+ *  BRILLIANCE_DS41_DEPTH_NOSYNC=1: Lab's lock-free EMA cut.
+ *    issue_ahead takes the per-sequence EMA of the exact rule's cut instead of waiting for
+ *    depth_ev_[0]; finish_block_drafter still settles the exact rule from the landed readback,
+ *    checks the host/card acceptance agreement and refreshes the EMA.
+ *  BRILLIANCE_DS41_CONF=<path>: validated trained DSPKCONF head
+ *    scoring the arch's persistent dspark_head_x rows, prefix 1..5 on sigmoid product >= 0.35.
+ *    If the no-sync EMA cut would be unsafe for a step, the existing greedy/fixed early prefix
+ *    (draft_depth_early_prefix) supplies a semantically equivalent overlap instead.
+ */
+namespace {
+
+bool depth_env_flag(const char* name, bool& requested, bool& on) {
+    requested = false;
+    on = false;
+    auto parse = [](const char* var, bool& req, bool& val) -> bool {
+        const char* v = std::getenv(var);
+        if (!v || !*v) return true;
+        req = true;
+        std::string s(v);
+        for (char& ch : s) ch = (char)std::tolower((unsigned char)ch);
+        if (s == "1" || s == "on" || s == "true" || s == "yes") val = true;
+        else if (s == "0" || s == "off" || s == "false" || s == "no") val = false;
+        else return false;
+        return true;
+    };
+    return parse(name, requested, on);
+}
+
+FILE* depth_open_utf8(const char* path) {
+#if defined(_WIN32)
+    const int n = MultiByteToWideChar(CP_UTF8, 0, path, -1, nullptr, 0);
+    if (n <= 0) return nullptr;
+    std::wstring w((size_t)n - 1, L'\0');
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, &w[0], n) <= 0) return nullptr;
+    return _wfopen(w.c_str(), L"rb");
+#else
+    return std::fopen(path, "rb");
+#endif
+}
+
+/* Agreement on the draft depth-mode hash across PPC ranks; model-independent so every drafter
+ * and opt-in gets the same check. */
+int depth_mode_agree(ppc::Ctl* ppc, uint64_t mode_hash) {
+    int who = -1;
+    if (ppc->agree_equal("draft.depth_mode", mode_hash, &who) < 0) {
+        RAD_ERR("process-per-card: rank %d disagreed on the draft depth mode "
+                "(draft depth configuration must match on every rank)", who);
+        return RAD_E_STATE;
+    }
+    return RAD_OK;
+}
+
+}  // namespace
+
+void Engine::depth_mode_fini() {
+    if (conf_ev_) { rad_event_destroy(conf_ev_); conf_ev_ = nullptr; }
+    if (conf_x_host_) { (void)rad_dev_free(conf_x_host_, RAD_MEM_HOST_PINNED); conf_x_host_ = nullptr; }
+    conf_head_ = DraftTrainedConf{};
+    conf_buf_ = 0;
+    conf_dim_ = conf_rows_ = conf_block_ = 0;
+    depth_nosync_ = false;
+    conf_trained_ = false;
+    depth_nosync_settle_ = false;
+    depth_ema_.clear();
+    depth_mode_hash_ = 0;
+}
+
+int Engine::depth_mode_init(const Config& c, int64_t n_slot, bool agree) {
+    depth_mode_fini();
+    bool nosync_req = false, nosync_on = false;
+    if (!depth_env_flag("BRILLIANCE_DS41_DEPTH_NOSYNC", nosync_req, nosync_on)) {
+        RAD_ERR("BRILLIANCE_DS41_DEPTH_NOSYNC: invalid boolean value (use 0/1/on/off)");
+        return RAD_E_INVAL;
+    }
+    const char* conf_path = std::getenv("BRILLIANCE_DS41_CONF");
+    if (conf_path && !*conf_path) conf_path = nullptr;
+    const int n_modes = (nosync_req && nosync_on ? 1 : 0) + (conf_path ? 1 : 0);
+    if (n_modes > 1) {
+        RAD_ERR("DSpark depth opt-ins are mutually exclusive: choose one of "
+                "BRILLIANCE_DS41_DEPTH_NOSYNC or BRILLIANCE_DS41_CONF");
+        return RAD_E_INVAL;
+    }
+    if (n_modes == 0) return RAD_OK;
+
+    /* Gate strictly on the actual model and drafter: no other model's depth policy may change. */
+    const bool ds1214 = meta_.arch_id && !std::strcmp(meta_.arch_id, "deepseek41") &&
+                        drafter_name_ == "dspark" && drafter_.kind == RAD_DRAFT_BLOCK &&
+                        mtp_couple_ && !tree_ && !ranks_.empty();
+    if (!ds1214) {
+        RAD_INFO("DSpark depth opt-in ignored: not a coupled DeepSeek 1214 V2 DSpark block drafter");
+        return RAD_OK;
+    }
+    uint64_t mode_hash = 0x9e3779b97f4a7c15ull;
+    auto mix = [&](uint64_t v) { mode_hash = (mode_hash ^ v) * 0x100000001b3ull; };
+
+    if (nosync_req && nosync_on) {
+        if (!depth_cfg_.on || !depth_block_) {
+            RAD_ERR("BRILLIANCE_DS41_DEPTH_NOSYNC requires --draft-depth adaptive on a coupled "
+                    "block drafter");
+            return RAD_E_INVAL;
+        }
+        depth_nosync_ = true;
+        mix(1);
+        RAD_INFO("BRILLIANCE_DS41_DEPTH_NOSYNC: pipelined EMA cut from the exact draft-depth rule, "
+                 "exact verification and acceptance agreement kept");
+    } else if (conf_path) {
+        if (meta_.n_vocab != (int64_t)DraftTrainedConf::kVocab) {
+            RAD_ERR("BRILLIANCE_DS41_CONF: model vocabulary %lld does not match trained head %d",
+                    (long long)meta_.n_vocab, (int)DraftTrainedConf::kVocab);
+            return RAD_E_STATE;
+        }
+        /* Exact-size, exact-shape, finite-valued DSPKCONF file, read with a UTF-8 Windows path. */
+        FILE* f = depth_open_utf8(conf_path);
+        if (!f) {
+            RAD_ERR("BRILLIANCE_DS41_CONF: cannot open '%s'", conf_path);
+            return RAD_E_STATE;
+        }
+        if (std::fseek(f, 0, SEEK_END) != 0) { std::fclose(f); return RAD_E_STATE; }
+        const long sz = std::ftell(f);
+        if (sz != (long)DraftTrainedConf::kExactBytes || std::fseek(f, 0, SEEK_SET) != 0) {
+            std::fclose(f);
+            RAD_ERR("BRILLIANCE_DS41_CONF: '%s' is %ld bytes, expected exactly %llu",
+                    conf_path, sz, (unsigned long long)DraftTrainedConf::kExactBytes);
+            return RAD_E_STATE;
+        }
+        std::vector<uint8_t> bytes((size_t)DraftTrainedConf::kExactBytes);
+        const size_t got = std::fread(bytes.data(), 1, bytes.size(), f);
+        const int extra = std::fgetc(f);
+        std::fclose(f);
+        if (got != bytes.size() || extra != EOF) {
+            RAD_ERR("BRILLIANCE_DS41_CONF: short read or trailing bytes in '%s'", conf_path);
+            return RAD_E_STATE;
+        }
+        std::string why;
+        if (!conf_head_.load_bytes(bytes.data(), bytes.size(), &why)) {
+            RAD_ERR("BRILLIANCE_DS41_CONF: '%s': %s", conf_path, why.c_str());
+            return RAD_E_STATE;
+        }
+        /* Persistent [rows, 5120] BF16 dspark_head_x from the DSpark query pass, bounded so the
+         * pinned readback never exceeds 128 * 5120 * 2 = 1.25 MiB. */
+        const Program& prog = ranks_[0]->program;
+        rad_buf hx = 0;
+        for (size_t i = 1; i < prog.buffers.size(); ++i) {
+            if (prog.buffers[i].name == "dspark_head_x") { hx = (rad_buf)i; break; }
+        }
+        if (!hx) {
+            RAD_ERR("BRILLIANCE_DS41_CONF: arch declared no persistent 'dspark_head_x' buffer");
+            return RAD_E_STATE;
+        }
+        const RadBufDecl& d = prog.buffers[hx].decl;
+        if (d.rank != 2 || d.dtype != RAD_BF16 || d.kind != RAD_BUF_PERSIST ||
+            d.domain != RAD_DOMAIN_DEVICE || d.shape[1] != (int64_t)DraftTrainedConf::kDim ||
+            d.shape[0] < n_slot || d.shape[0] > 128) {
+            RAD_ERR("BRILLIANCE_DS41_CONF: 'dspark_head_x' must be a persistent device BF16 "
+                    "[rows<=128, %d] plane, got rank %u dtype %u kind %d shape [%.0lld, %.0lld]",
+                    (int)DraftTrainedConf::kDim, d.rank, d.dtype, d.kind,
+                    (long long)d.shape[0], (long long)d.shape[1]);
+            return RAD_E_STATE;
+        }
+        conf_buf_ = hx;
+        conf_dim_ = (int)d.shape[1];
+        conf_rows_ = (int)d.shape[0];
+        RAD_INFO("DSpark confidence: trained head '%s' (%llu bytes, hash %016llx), "
+                 "persistent dspark_head_x [%d, %d]", conf_path,
+                 (unsigned long long)DraftTrainedConf::kExactBytes,
+                 (unsigned long long)conf_head_.file_hash, conf_rows_, conf_dim_);
+        conf_x_host_ = static_cast<uint16_t*>(
+            rad_dev_alloc((int64_t)conf_rows_ * conf_dim_ * (int64_t)sizeof(uint16_t),
+                          RAD_MEM_HOST_PINNED));
+        if (!conf_x_host_) return RAD_E_NOMEM;
+        RAD_TRY(rad_event_create(&conf_ev_));
+        conf_trained_ = true;
+        /* Trained confidence replaces the rule's depth choice; keep depth_block_ true so
+         * issue_ahead / set_draft take depth_of_, with block_depth_pending_ cleared. */
+        depth_block_ = true;
+        depth_cfg_.on = false;
+        block_depth_pending_ = false;
+        depth_of_.assign((size_t)n_slot, 0);
+        depth_exact_.assign((size_t)n_slot, 0);
+        mix(3);
+        mix(conf_head_.file_hash);
+        mix((uint64_t)conf_rows_);
+    }
+    /* All PPC ranks must agree on the depth mode hash when agreement is enabled. */
+    depth_mode_hash_ = mode_hash;
+    if (agree && ppc_) RAD_TRY(depth_mode_agree(ppc_, mode_hash));
+    return RAD_OK;
+}
+
+/* Score the query pass's persisted dspark_head_x rows after it finishes, and set depth_of_[i] to
+ * the trained confidence prefix length. Called from issue_block_drafter; issue_ahead then publishes
+ * the same count through expect_draft and finish_block_drafter through set_draft. */
+int Engine::conf_decide() {
+    if (!conf_trained_) return RAD_OK;
+    if (!conf_x_host_ || !conf_ev_ || block_rows_ <= 0) return RAD_E_STATE;
+    const int steps = block_steps_;
+    if (steps <= 0 || conf_block_ != steps || (int64_t)block_rows_ * steps > conf_rows_)
+        return RAD_E_STATE;
+    int q = rad_event_query(conf_ev_);
+    if (q < 0) return q;
+    if (q == 0) RAD_TRY(rad_event_sync(conf_ev_));
+    float z[DraftTrainedConf::kPos] = {};
+    for (int i = 0; i < block_rows_; ++i) {
+        const StepSlot& S = slots_host_[block_row_[(size_t)i].card];
+        const int lim = std::min(steps, (int)DraftTrainedConf::kPos);
+        for (int j = 0; j < lim; ++j) {
+            const int64_t row = (int64_t)i * conf_block_ + j;
+            z[j] = conf_head_.logit(conf_x_host_ + row * conf_dim_, S.tok[j]);
+        }
+        const int k = conf_head_.choose(z, lim);
+        /* A confidence prefix is never shorter than the configured draft-depth minimum (1). */
+        depth_of_[(size_t)i] = std::max(1, std::min(k, steps));
+    }
+    return RAD_OK;
 }
 
 /* ------------------------------------------------------------------ the serial driver
@@ -1484,7 +1712,7 @@ int Engine::issue_block_drafter(int step, StepOut& so) {
                                     r0.ctx.stream()));
         /* --draft-depth adaptive: the laws are all there behind this copy; the next verify's rows
          * can use a fixed count or wait for block_depth_decide to read them. */
-        if (depth_block_) {
+        if (depth_block_ && !conf_trained_) {
             RAD_TRY(rad_event_record(depth_ev_[0], r0.ctx.stream()));
             block_depth_pending_ = true;
             block_early_ = so.early;
@@ -1493,6 +1721,19 @@ int Engine::issue_block_drafter(int step, StepOut& so) {
     RAD_TRY(rad_memcpy_async(slots_host_, r0.step_slots,
                              (int64_t)cfg_.max_seqs * (int64_t)sizeof(StepSlot), r0.ctx.stream()));
     block_rows_ = n;
+    if (conf_trained_) {
+        /* --draft-confidence (trained DSPKCONF head): copy the persisted pre-norm rows of the
+         * query pass beside the slots, then choose each row's prefix before issue_ahead. */
+        const void* hx = r0.ctx.buf_ptr(conf_buf_);
+        const int64_t rows = (int64_t)n * steps;
+        if (!hx || rows <= 0 || rows > conf_rows_ || steps > drafter_.depth) return RAD_E_STATE;
+        conf_block_ = steps;
+        RAD_TRY(rad_memcpy_async(conf_x_host_, hx,
+                                 rows * conf_dim_ * (int64_t)sizeof(uint16_t),
+                                 r0.ctx.stream()));
+        RAD_TRY(rad_event_record(conf_ev_, r0.ctx.stream()));
+        RAD_TRY(conf_decide());
+    }
     if (depth_block_) {
         /* --draft-depth-load: the next verify's token rows beside the drafting rows'. */
         depth_other_rows_ = 0;
@@ -1507,11 +1748,14 @@ int Engine::issue_block_drafter(int step, StepOut& so) {
  * next verify carries, into depth_of_. Called once per step, from issue_ahead if the count
  * depends on the walk, otherwise from finish_block_drafter. A fixed count lets the host issue
  * the next verify while the state copy is still pending. The rule reads only the walk's laws. */
-int Engine::block_depth_decide() {
-    if (!block_depth_pending_) return RAD_OK;
-    block_depth_pending_ = false;
+int Engine::block_depth_decide(bool from_finish) {
+    if (!block_depth_pending_ && !depth_nosync_settle_) return RAD_OK;
     const int n = block_rows_, steps = block_steps_;
-    if (n <= 0 || steps <= 0) return RAD_OK;
+    if (n <= 0 || steps <= 0) {
+        block_depth_pending_ = false;
+        depth_nosync_settle_ = false;
+        return RAD_OK;
+    }
     RadEvent ev = depth_ev_[0];
     const auto t0 = std::chrono::steady_clock::now();
     /* A step whose drafting rows all have no law (mode low byte >= 2) has no readback to wait for:
@@ -1523,6 +1767,27 @@ int Engine::block_depth_decide() {
         any_law |= draft_depth_reads_law(couple_draw_stage_[(size_t)i].mode);
     int q = any_law ? rad_event_query(ev) : 1;
     if (q < 0) return q;
+    /* Lab's lock-free no-sync cut (BRILLIANCE_DS41_DEPTH_NOSYNC=1): issue_ahead takes the
+     * per-sequence EMA cut without waiting on depth_ev_[0] and leaves the exact settle from the
+     * landed readback to finish_block_drafter. The EMA is deterministically refreshed from the
+     * exact cut there, so expect_draft and set_draft always publish the very count issued. */
+    const bool estimated = depth_nosync_settle_;
+    if (depth_nosync_ && !from_finish && !estimated && block_depth_pending_ && q == 0) {
+        const int mn = std::max(1, depth_cfg_.min);
+        const int mx = std::min(steps, depth_cfg_.max);
+        const int seed = std::min(mx, std::max(mn, df2_lawless_ > 0 ? df2_lawless_ : mn));
+        for (int i = 0; i < n; ++i) {
+            const uint64_t seq = block_row_[(size_t)i].seq;
+            const auto it = depth_ema_.find(seq);
+            depth_of_[(size_t)i] = draft_depth_ema_cut(
+                it == depth_ema_.end() ? (double)seed : it->second, mn, mx);
+        }
+        depth_nosync_settle_ = true;
+        block_depth_pending_ = false;
+        return RAD_OK;
+    }
+    block_depth_pending_ = false;
+    depth_nosync_settle_ = false;
     if (!any_law) {
         ++depth_stats_.late;
     } else if (q == 0) {
@@ -1564,9 +1829,12 @@ int Engine::block_depth_decide() {
                               couple_draw_stage_, steps, stat);
     depth_load_step_ = load;
     depth_cfg_.force = depth_explore_force(load, n);
+    if ((int)depth_exact_.size() < n) depth_exact_.resize((size_t)n);
+    std::vector<int32_t>& exact = depth_exact_;
     if (load) {
         draft_depth_block_load(depth_cfg_, depth_row_.data(), n, steps, depth_other_rows_);
-        for (int i = 0; i < n; ++i) depth_of_[(size_t)i] = std::max(1, std::min(depth_row_[(size_t)i].depth, steps));
+        for (int i = 0; i < n; ++i)
+            exact[(size_t)i] = std::max(1, std::min(depth_row_[(size_t)i].depth, steps));
         /* RADIANCE_DF2_LAWLESS under the load rule: the load rule's prices do not read a row's
          * lawless states, so a row with no law (first missing position or later) takes the same
          * capped stop rule as without load: configured fallback at the first missing law, the
@@ -1574,15 +1842,30 @@ int Engine::block_depth_decide() {
         if (df2_lawless_ > 0)
             for (int i = 0; i < n; ++i)
                 if (depth_row_[(size_t)i].lawless)
-                    depth_of_[(size_t)i] =
+                    exact[(size_t)i] =
                         draft_depth_block_stop_capped(depth_cfg_, depth_row_[(size_t)i], steps, df2_lawless_);
     } else if (df2_lawless_ > 0) {
         for (int i = 0; i < n; ++i)
-            depth_of_[(size_t)i] =
+            exact[(size_t)i] =
                 draft_depth_block_stop_capped(depth_cfg_, depth_row_[(size_t)i], steps, df2_lawless_);
     } else {
         for (int i = 0; i < n; ++i)
-            depth_of_[(size_t)i] = draft_depth_block_stop(depth_cfg_, depth_row_[(size_t)i], steps);
+            exact[(size_t)i] = draft_depth_block_stop(depth_cfg_, depth_row_[(size_t)i], steps);
+    }
+    /* An EMA-estimated step already issued depth_of_: keep it for set_draft/bind_couple so the
+     * next verify carries exactly the count expect_draft promised. The exact cut still refreshes
+     * the EMA (bounded map, cleared past 1024 entries) so the next estimate tracks the rule. */
+    if (depth_nosync_) {
+        for (int i = 0; i < n; ++i) {
+            const uint64_t seq = block_row_[(size_t)i].seq;
+            if (depth_ema_.size() >= 1024) depth_ema_.clear();
+            const double cut = (double)exact[(size_t)i];
+            const auto it = depth_ema_.find(seq);
+            depth_ema_[seq] = it == depth_ema_.end() ? cut : 0.65 * cut + 0.35 * it->second;
+            if (!estimated) depth_of_[(size_t)i] = exact[(size_t)i];
+        }
+    } else {
+        for (int i = 0; i < n; ++i) depth_of_[(size_t)i] = exact[(size_t)i];
     }
     DepthStats& ds = depth_stats_;
     ++ds.steps;
@@ -1625,8 +1908,8 @@ int Engine::finish_block_drafter(const StepOut& so) {
     for (DepthPend& pd : depth_pend_) pd.depth = 0;     /* settled above, or never verified */
     sched_.block_end();
     if (block_rows_ <= 0) return RAD_OK;
-    /* Settle the pending readback even when a fixed prefix was issued ahead. */
-    RAD_TRY(block_depth_decide());
+    /* Settle the pending readback even when a fixed prefix or EMA cut was issued ahead. */
+    RAD_TRY(block_depth_decide(/*from_finish=*/true));
 
     Rank& r0 = *ranks_[0];
     const int steps = block_steps_;
@@ -1813,10 +2096,12 @@ void Engine::retune_service() {
     cfg_.draft_suffix_max          = n.draft_suffix_max;
     cfg_.draft_suffix_min_score    = n.draft_suffix_min_score;
     std::string err;
-    if (depth_rule_setup(cfg_, depth_slots_, /*alloc=*/false) != RAD_OK) {
+    if (depth_rule_setup(cfg_, depth_slots_, /*alloc=*/false) != RAD_OK ||
+        depth_mode_init(cfg_, depth_slots_, /*agree=*/false) != RAD_OK) {
         /* retune_check refuses every case depth_rule_setup does; this is the belt to its braces. */
         cfg_ = keep;
         (void)depth_rule_setup(cfg_, depth_slots_, false);
+        (void)depth_mode_init(cfg_, depth_slots_, false);
         (void)sched_.retune(admit_seqs_ > 0 ? admit_seqs_ : cfg_.max_seqs, cfg_.draft_suffix,
                             cfg_.draft_suffix_min_match, cfg_.draft_suffix_max,
                             cfg_.draft_suffix_min_score);

@@ -253,6 +253,25 @@ void fill_ktq_trunk(int m = 64) {
     }
 }
 
+/* GQA16 trunk fixture shared by the tier-1 opt path test and the issue #64 KV dtype test. */
+void fill_gqa16_trunk(int m_rate = 48) {
+    g_weights.clear();
+    for (int l = 0; l < kLayers; ++l) {
+        char buf[64];
+        auto add = [&](const char* fmt, int64_t r, int64_t c, int stk) {
+            std::snprintf(buf, sizeof buf, fmt, l);
+            g_weights.push_back({ buf, m_rate, KTQI_CB_MAD, stk, r, c, 0, 0 });
+        };
+        add("blk.%d.attn_q.weight",      32 * kHd, kEmbd, 0);
+        add("blk.%d.attn_gate.weight",   32 * kHd, kEmbd, 0);
+        add("blk.%d.attn_k.weight",      kKvAll * kHd, kEmbd, 0);
+        add("blk.%d.attn_v.weight",      kKvAll * kHd, kEmbd, 0);
+        add("blk.%d.attn_output.weight", kEmbd, 32 * kHd, 0);
+        add("blk.%d.ffn_gate_up.weight", 2 * kFf, kEmbd, 1);
+        add("blk.%d.ffn_down.weight",    kEmbd, kFf, 0);
+    }
+}
+
 std::string param_s(const RecOp& op, const char* key) {
     for (const auto& p : op.p)
         if (p.key == key) return p.sval;
@@ -834,23 +853,6 @@ void test_optimize_to_death_paths() {
     std::printf("[TEST] Tier-1 opt paths: attn_gate (gqa=16/8), --draft-tree, FV-A3, TP2 pipe, IQ8R fc shard...\n");
 
     /* 1. Muse Glimmer GQA=16 (TP1/TP2) and GQA=8 (TP4) with DFlash-2 --draft-tree. */
-    auto fill_gqa16_trunk = [&](int m_rate) {
-        g_weights.clear();
-        for (int l = 0; l < kLayers; ++l) {
-            char buf[64];
-            auto add = [&](const char* fmt, int64_t r, int64_t c, int stk) {
-                std::snprintf(buf, sizeof buf, fmt, l);
-                g_weights.push_back({ buf, m_rate, KTQI_CB_MAD, stk, r, c, 0, 0 });
-            };
-            add("blk.%d.attn_q.weight",      32 * kHd, kEmbd, 0);
-            add("blk.%d.attn_gate.weight",   32 * kHd, kEmbd, 0);
-            add("blk.%d.attn_k.weight",      kKvAll * kHd, kEmbd, 0);
-            add("blk.%d.attn_v.weight",      kKvAll * kHd, kEmbd, 0);
-            add("blk.%d.attn_output.weight", kEmbd, 32 * kHd, 0);
-            add("blk.%d.ffn_gate_up.weight", 2 * kFf, kEmbd, 1);
-            add("blk.%d.ffn_down.weight",    kEmbd, kFf, 0);
-        }
-    };
     MetaKV mk16 = with_dflash2(muse_meta());
     mk16.m.n_head = 32;  /* gqa=16 on TP1/TP2, gqa=8 on TP4 */
     mk16.set("ktq.act.*", "a8g128");
@@ -1433,6 +1435,66 @@ void test_tp4_uneven_ffn_and_rowf_two_scale() {
     std::printf("  -> OK\n");
 }
 
+void test_mixed_ktqi_i8_attention_group() {
+    std::printf("[TEST] Mixed ktqi (attn_q/k) + i8a8h (attn_gate/v) in one attention input group (#495)...\n");
+
+    auto fill_mixed_ktqi_i8_attn = [&](int m_rate) {
+        g_weights.clear();
+        for (int l = 0; l < kLayers; ++l) {
+            char buf[64];
+            auto add_ktqi = [&](const char* fmt, int64_t r, int64_t c, int stk) {
+                std::snprintf(buf, sizeof buf, fmt, l);
+                g_weights.push_back({ buf, m_rate, KTQI_CB_MAD, stk, r, c, 0, 0 });
+            };
+            auto add_i8 = [&](const char* fmt, int64_t r, int64_t c) {
+                std::snprintf(buf, sizeof buf, fmt, l);
+                g_weights.push_back({ buf, 0, 0, 0, r, c, 0, 1 });
+            };
+            add_ktqi("blk.%d.attn_q.weight",      32 * kHd, kEmbd, 0);
+            add_i8  ("blk.%d.attn_gate.weight",   32 * kHd, kEmbd);
+            add_ktqi("blk.%d.attn_k.weight",      2 * kHd,  kEmbd, 0);
+            add_i8  ("blk.%d.attn_v.weight",      2 * kHd,  kEmbd);
+            add_ktqi("blk.%d.attn_output.weight", kEmbd, 32 * kHd, 0);
+            add_ktqi("blk.%d.ffn_gate_up.weight", 2 * kFf, kEmbd, 1);
+            add_ktqi("blk.%d.ffn_down.weight",    kEmbd, kFf, 0);
+        }
+    };
+
+    for (int a8_mode : { 0, 1 }) {
+        for (int world : { 1, 2 }) {
+            fill_mixed_ktqi_i8_attn(64);
+            MetaKV mk = muse_meta();
+            mk.m.n_head = 32;
+            if (a8_mode) mk.set("ktq.act.*", "a8g128");
+            RadBuilder b;
+            RadBuildCtx ctx = build_ctx(0, world);
+            ctx.max_tok = 1024;
+            ctx.tp_wire_lossy = 0;
+            assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+            for (int l = 0; l < kLayers; ++l)
+                assert(museglimmer_ktq::g_model[0].layers[(size_t)l].attn_has_bf16);
+
+            for (int T : { 1, 8, 64, 1024 }) {
+                auto pk = (T >= 32) ? kit(b, {}, { T }) : kit(b, { T }, {});
+                auto passes = run_passes(b, museglimmer_ktq::step, { pk.get() }, 0, world);
+                assert(passes.size() == 1 && passes[0]->step_fail.empty());
+                assert(report_lint(lint_step(b, view(passes))) == 0);
+                assert(count_issued(b, *passes[0], "had_quant_act_i8g") >= kLayers);
+            }
+            /* FV-A3 mid-chunk prefill (n_out == 0) with i8a8h attn_v on last layer. */
+            {
+                auto pk = kit(b, {}, { 128 });
+                pk->b.n_out = 0;
+                pk->b.out_ids = nullptr;
+                auto passes = run_passes(b, museglimmer_ktq::step, { pk.get() }, 0, world);
+                assert(passes.size() == 1 && passes[0]->step_fail.empty());
+                assert(report_lint(lint_step(b, view(passes))) == 0);
+            }
+        }
+    }
+    std::printf("  -> OK\n");
+}
+
 void test_mixed_iq8r_bf16_attn_and_act_mul_fallback() {
     std::printf("[TEST] #1545 mixed IQ8R+BF16 attention groups & #1517 stock act_mul middle fallback...\n");
 
@@ -1524,7 +1586,7 @@ void test_mixed_iq8r_bf16_attn_and_act_mul_fallback() {
         assert(report_lint(lint_step(b, view(passes0))) == 0);
     }
 
-    /* 3. Refusals preserved: IQ8R + KTQ in same attention group -> RAD_E_FORMAT;
+    /* 3. Separate IQ8R and KTQ inputs are valid in Glimmer attention.
      * mismatched i8 group sizes (128 vs 256) beside BF16 -> RAD_E_FORMAT. */
     {
         fill_ktq_trunk(48);
@@ -1534,7 +1596,8 @@ void test_mixed_iq8r_bf16_attn_and_act_mul_fallback() {
         MetaKV mk = muse_meta();
         RadBuilder b;
         RadBuildCtx ctx = build_ctx(0, 1);
-        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_E_FORMAT);
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+        assert(museglimmer_ktq::g_model[0].layers[0].attn_has_bf16);
     }
     {
         build_mixed_attn_trunk(/*bf16_kv=*/true, /*bf16_q=*/false, /*i8k=*/2);
@@ -2363,7 +2426,7 @@ void test_hybrid_w8h_trellis_tp1_tp2_tp4() {
         }
     }
 
-    /* 3. Mixing W8hForm::Trellis with ktqi inside one shared-input group (attn_q vs attn_gate) -> refused. */
+    /* 3. Mixing W8hForm::Trellis with ktqi inside one shared-input group (attn_q vs attn_gate) uses separate inputs. */
     {
         fill_ktq_trunk(64);
         for (auto& w : g_weights) {
@@ -2375,7 +2438,12 @@ void test_hybrid_w8h_trellis_tp1_tp2_tp4() {
         RadBuilder b;
         MetaKV mk = muse_meta();
         RadBuildCtx ctx = build_ctx(0, 1);
-        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_E_FORMAT);
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+        assert(museglimmer_ktq::g_model[0].layers[0].attn_has_bf16);
+        auto pk = kit(b, {}, { 128 });
+        auto passes = run_passes(b, museglimmer_ktq::step, { pk.get() }, 0, 1);
+        assert(passes.size() == 1 && passes[0]->step_fail.empty());
+        assert(report_lint(lint_step(b, view(passes))) == 0);
     }
 
     std::printf("  -> OK\n");
@@ -2520,7 +2588,9 @@ void test_padded_ktqi_lm_head_and_rerank() {
             bool saw_rr = false;
             for (const auto& op : b.ops) {
                 if (op.op == "ktqi_rerank" && param_i(op, "N", 0) == exp_n[rank] &&
-                    param_i(op, "vocab_off", -1) == exp_lo[rank])
+                    param_i(op, "vocab_off", -1) == exp_lo[rank] &&
+                    param_i(op, "own_off", -1) == exp_lo[rank] + exp_off[rank] &&
+                    param_i(op, "own_n", -1) == 101024)
                     saw_rr = true;
             }
             assert(saw_rr);
@@ -2630,6 +2700,172 @@ void test_dflash2_shares_an_identical_head() {
     std::printf("  -> OK\n");
 }
 
+/* Issue #64: opt-in BF16 sliding-window KV with i8 full-context and DFlash2 KV.
+ * Default must leave every KV dtype untouched; explicit true must require --kv-cache-dtype i8
+ * and give every per-layer KV op (plain store, fused QK/rope KV, paged attention, gate/tree)
+ * the dtype of its bound group while leaving draft ops i8. */
+void test_swa_kv_bf16_option() {
+    std::printf("[TEST] Issue #64: opt-in swa-kv-bf16 (BF16 sliding / i8 full + DFlash2 KV)...\n");
+    auto setup = []() {
+        fill_gqa16_trunk(48);
+        add_dflash2_i8_weights();
+    };
+    auto tree_meta = []() {
+        MetaKV m = with_dflash2(muse_meta());
+        m.set("ktq.act.*", "a8g128");
+        m.m.n_head = 32;
+        return m;
+    };
+    auto tree_ctx = []() {
+        RadBuildCtx c = build_ctx(0, 1);
+        c.max_spec = 16;   /* 16-node DFlash-2 tree uses 17 verify rows. */
+        c.draft_tree = 1;
+        return c;
+    };
+    RadParam swa_on[]  = { RAD_INT("swa-kv-bf16", 1) };
+    RadParam swa_off[] = { RAD_INT("swa-kv-bf16", 0) };
+
+    auto check_kv_dtypes = [&](const RadBuilder& b, const char* win_dt,
+                               const char* full_dt, const char* draft_dt) {
+        /* Groups: [kv_sliding, kv_full, kv_draft, kv_draft_full]. */
+        assert(b.kv_groups.size() >= 3);
+        assert(std::string(rad_dtype_name(b.kv_groups[0].d.dtype)) == win_dt);
+        assert(std::string(rad_dtype_name(b.kv_groups[1].d.dtype)) == full_dt);
+        for (size_t g = 2; g < b.kv_groups.size(); ++g)
+            assert(std::string(rad_dtype_name(b.kv_groups[g].d.dtype)) == draft_dt);
+        std::vector<int> layer_group(kLayers, 0);
+        for (const auto& bind : b.binds)
+            if (bind.first >= 0 && bind.first < kLayers && bind.second >= 1 && bind.second <= 2)
+                layer_group[(size_t)bind.first] = bind.second;
+        const size_t draft_begin = b.kv_groups[2].decl_op;
+        int n_win = 0, n_full = 0, n_draft = 0, n_trunk_store = 0, n_qkrk = 0;
+        int cur_store_layer = -1;
+        for (size_t i = 0; i < b.ops.size(); ++i) {
+            const RecOp& op = b.ops[i];
+            const std::string dt = param_s(op, "kv_dtype");
+            if (dt.empty()) continue;
+            if (i >= draft_begin) {
+                assert(dt == draft_dt);
+                ++n_draft;
+                continue;
+            }
+            /* Trunk layers declare both kv_store and (when fused) muse_qk_norm_rope_kv once
+             * each per layer, adjacent in order; only one is issued. Classify by bound group
+             * or window param, not by dtype string equality, so uniform defaults work too. */
+            std::string want;
+            rad_kvgroup g = 0;
+            if (op.op == "kv_store" || op.op == "muse_qk_norm_rope_kv") {
+                if (op.op == "kv_store") cur_store_layer = n_trunk_store++;
+                else                     ++n_qkrk;
+                assert(cur_store_layer >= 0 && cur_store_layer < kLayers);
+                g = layer_group[(size_t)cur_store_layer];
+                assert(g >= 1 && g <= 2);
+                want = rad_dtype_name(b.kv_groups[(size_t)(g - 1)].d.dtype);
+            } else {
+                const long long window = param_i(op, "window", -1);
+                assert(window == 2048 || window == 0);
+                g = window == 2048 ? 1 : 2;
+                want = window == 2048 ? win_dt : full_dt;
+            }
+            assert(dt == want);
+            if (g == 1) ++n_win; else ++n_full;
+        }
+        /* Store declarations cover all 8 trunk layers; drafter stores are excluded above. */
+        assert(n_trunk_store == kLayers);
+        assert(n_qkrk == kLayers);
+        assert(n_win > 0 && n_full > 0 && n_draft > 0);
+    };
+
+    /* 1. Default: no option, default bf16 KV -> every group and op stays bf16. */
+    {
+        setup();
+        MetaKV mk = tree_meta();
+        RadBuildCtx ctx = tree_ctx();
+        RadBuilder b;
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+        check_kv_dtypes(b, "bf16", "bf16", "bf16");
+    }
+
+    /* 2. Default i8 KV, option omitted or explicitly false -> every group and op stays i8. */
+    for (int with_off = 0; with_off < 2; ++with_off) {
+        setup();
+        MetaKV mk = tree_meta();
+        if (with_off) { mk.m.options = swa_off; mk.m.n_options = 1; }
+        RadBuildCtx ctx = tree_ctx();
+        ctx.kv_dtype = RAD_I8;
+        RadBuilder b;
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+        check_kv_dtypes(b, "i8", "i8", "i8");
+    }
+
+    /* 3. Opt-in with i8: bf16 sliding, i8 full and i8 draft across every per-layer path,
+     *    including tree and fused gate ops, with a clean step + lint. */
+    {
+        setup();
+        MetaKV mk = tree_meta();
+        mk.m.options = swa_on;
+        mk.m.n_options = 1;
+        RadBuildCtx ctx = tree_ctx();
+        ctx.kv_dtype = RAD_I8;
+        RadBuilder b;
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+        check_kv_dtypes(b, "bf16", "i8", "i8");
+        assert(count_op(b, "attn_paged_qrow_tree") == kLayers);
+        assert(count_op(b, "muse_attn_paged_gate_tree") == kLayers);
+        assert(count_op(b, "muse_attn_paged_gate_tree_rot") == kLayers);
+        assert(count_op(b, "muse_attn_paged_gate_rot") == kLayers);
+        assert(count_op(b, "muse_attn_paged_gate") == kLayers);
+        /* 16 rows -> fused gate tree_rot; 17 rows under a8g128 -> plain attn_paged_qrow_tree. */
+        for (int rows : { 16, 17 }) {
+            std::vector<int32_t> sp(rows, -1);
+            for (int i = 1; i < rows; ++i) sp[i] = i - 1;
+            auto pk = kit(b, { rows }, {});
+            pk->b.spec_parent = sp.data();
+            pk->b.n_seq_decode = 1;
+            pk->b.n_tok_decode = rows;
+            pk->b.max_q_len_decode = rows;
+            auto passes = run_passes(b, museglimmer_ktq::step, { pk.get() });
+            assert(passes.size() == 1 && passes[0]->step_fail.empty());
+            assert(report_lint(lint_step(b, view(passes))) == 0);
+            const char* want = rows == 16 ? "muse_attn_paged_gate_tree_rot" : "attn_paged_qrow_tree";
+            const char* alt  = rows == 16 ? "attn_paged_qrow_tree" : "muse_attn_paged_gate_tree_rot";
+            assert(count_issued(b, *passes[0], want) == kLayers);
+            assert(count_issued(b, *passes[0], alt) == 0);
+            assert(count_issued(b, *passes[0], "muse_sigmoid_mul") == 0);
+        }
+    }
+
+    /* 4. Opt-in is rejected unless --kv-cache-dtype i8 is explicit, with a clear diagnostic. */
+    const int bad_kv[] = { RAD_DT_INVALID, RAD_BF16, RAD_F8E4M3, RAD_I4R, RAD_I6R };
+    for (int kv : bad_kv) {
+        setup();
+        MetaKV mk = tree_meta();
+        mk.m.options = swa_on;
+        mk.m.n_options = 1;
+        RadBuildCtx ctx = tree_ctx();
+        ctx.kv_dtype = kv;
+        RadBuilder b;
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_E_UNSUPPORTED);
+        assert(b.kv_groups.empty() && b.ops.empty());
+    }
+    /* Option false never changes non-i8 behavior. */
+    for (int kv : { (int)RAD_BF16, (int)RAD_F8E4M3 }) {
+        setup();
+        MetaKV mk = tree_meta();
+        mk.m.options = swa_off;
+        mk.m.n_options = 1;
+        RadBuildCtx ctx = tree_ctx();
+        ctx.kv_dtype = kv;
+        RadBuilder b;
+        assert(museglimmer_ktq::declare(&b, mk.meta(), &ctx) == RAD_OK);
+        const char* dt = rad_dtype_name((uint32_t)kv);
+        /* A rotated or fp8 trunk keeps the DFlash2 draft cache at i8. */
+        const char* draft_dt = kv == RAD_F8E4M3 ? "i8" : dt;
+        check_kv_dtypes(b, dt, dt, draft_dt);
+    }
+    std::printf("  -> OK\n");
+}
+
 }  /* namespace */
 
 int main() {
@@ -2647,11 +2883,13 @@ int main() {
     test_vcr_boundaries_and_probe_clamp();
     test_tp4_uneven_ffn_and_rowf_two_scale();
     test_mixed_iq8r_bf16_attn_and_act_mul_fallback();
+    test_mixed_ktqi_i8_attention_group();
     test_dflash2_u4_tcq_tp4_and_iqr_rerank();
     test_r080_glimmer_tuning_fusions_and_parity();
     test_hybrid_w8h_trellis_tp1_tp2_tp4();
     test_padded_ktqi_lm_head_and_rerank();
     test_dflash2_shares_an_identical_head();
+    test_swa_kv_bf16_option();
     std::printf("ALL museglimmer_ktq_test CHECKS PASSED\n");
     return 0;
 }

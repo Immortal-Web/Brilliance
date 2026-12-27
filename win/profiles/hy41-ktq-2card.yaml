@@ -3,6 +3,7 @@
 # The eight slots share a KV budget of about 1.3 full contexts. Hot experts stay on the cards.
 # Includes DFly2.1 and the vision tower. Packed Engram tables stay on disk.
 # brilliance-disk-ngram: 161565141384 87136961984
+# brilliance-env: RADIANCE_HY41_MLA_PREFILL=1
 server:
   host: 127.0.0.1
   port: 8000

@@ -1,4 +1,4 @@
-# Brilliance 2026.12.25 for Windows
+# Brilliance 2026.12.27 for Windows
 
 Brilliance is a Windows build of [Radiance](https://codeberg.org/StillDeadcode/radiance), an LLM
 server for **AMD Radeon AI PRO R9700** cards. This package includes Radiance 2.13.0
@@ -42,9 +42,6 @@ Review [access and upgrade notes](SUPPORT.md#access-and-upgrade-notes) before
 switching an existing server. RX 9060 support is in preview. RX 7900 changes
 require an experimental source build.
 
-**RX 9070 XT** — Avoid loading Qwen4 with `qwen4-35b-1card-16g` while the
-[Windows startup crash](https://github.com/adamczhang/Brilliance/issues/39) remains unresolved.
-
 **Desktop and server**
 
 - **Brilliance Runtime** handles all Windows launches. One ZIP includes both gfx1201
@@ -86,26 +83,28 @@ known limits and speed.
 - **For chat in a browser, use Open WebUI. For coding, use OpenCode.** Both connect as any client does.
 - **The dashboard** at `http://<host>:<port>/` shows each model's speed, requests and sessions.
   - Each model's **Engine Sandbox** tab is a quick server check with a plain chat box.
-    Start and Stop load and unload the model from a browser on the server's machine only.
+    Start and Stop require an API key or operator key, including on the server's own machine.
   - Start unloads other models and holds this one until Stop. Meanwhile an API request for a model
     that does not fit beside it gets HTTP 503. After Stop, wait for the `Retry-After` time before
     retrying.
   - From another machine, a server without an API key shows each model's pages and the Sandbox chat
-    for loaded models. The fleet overview is local only.
+    for loaded models. The fleet overview requires operator access by default.
 
 ## Before you start: your hardware
 
 | Your hardware | What this package does |
 |---|---|
 | AMD Radeon AI PRO R9700 (gfx1201, 32 GB) | The card it is built for and tested on. |
-| AMD Radeon RX 9070 family (gfx1201, 16 GB) | **Preview:** shares the gfx1201 target with the R9700; not run by the maintainers on a 9070; community reports wanted. An RX 9070 XT passed the validation kit with the released 2026.12.20 package and `minicpm5-2b-1card` ([#51](https://github.com/adamczhang/Brilliance/issues/51)). Start with that profile. Avoid `qwen4-35b-1card-16g` on an RX 9070 XT because the startup crash in [#39](https://github.com/adamczhang/Brilliance/issues/39) has no verified fix. The README's "16 GB cards" table lists what fits. `docs\VALIDATE-RDNA4.md` is a ten-minute check you can report as an issue. |
+| AMD Radeon RX 9070 family (gfx1201, 16 GB) | **Preview:** shares the gfx1201 target with the R9700; not run by the maintainers on a 9070; community reports wanted. An RX 9070 XT passed the validation kit with the released 2026.12.20 package and `minicpm5-2b-1card` ([#51](https://github.com/adamczhang/Brilliance/issues/51)). Start with that profile. The README's "16 GB cards" table lists what fits. `docs\VALIDATE-RDNA4.md` is a ten-minute check you can report as an issue. |
 | AMD Radeon RX 9060 family (gfx1200) | **Preview, in this package** (it carries gfx1200 code beside gfx1201). Community-tested on an RX 9060 XT: the released 0.4.5 package passed the validation kit ([#20](https://github.com/adamczhang/Brilliance/issues/20)), and so did 2026.12.18-r2 with `qwen4-35b-1card-16g` included ([#47](https://github.com/adamczhang/Brilliance/issues/47)). Not run by the maintainers. These cards have 16 GB or less: start with `minicpm5-2b-1card`, then on a 16 GB card `qwen4-35b-1card-16g`; the README's "16 GB cards" table lists what fits. `docs\VALIDATE-RDNA4.md` is a ten-minute check you can report as an issue. |
 | Other AMD GPUs (RDNA3, Strix Halo), NVIDIA, Intel | **Not supported**: the package carries GPU code for gfx1201 and gfx1200 only. Upstream Radiance serves some of these AMD cards on Linux. |
 | No usable GPU | `-Cpu` serves on the CPU, much slower. MiniCPM5-2B IQ8R is a **Preview** there, with drafting off. |
 
 You also need Windows 11 and AMD Adrenalin 26.11.2 (driver 32.0.32029.2010), the version it was
 tested on. Later drivers are not checked. Nothing else to install: the HIP runtime, FFmpeg and the
-VC++ runtime are in `bin\`. Only the experimental PP2×TP2 serving proxy needs Python 3.
+VC++ runtime are in `bin\`. The package includes Python for Desktop and the bundled tools.
+The PP2×TP2 proxy looks for `python` on PATH. To use the bundled interpreter, pass
+`-Python .\runtime\python\python.exe` to `tools\serve-pipe.ps1`.
 
 ## Two ways in
 
@@ -129,7 +128,7 @@ read experts from disk. Check the ready message for the limits actually loaded.
 
 New Sandbox chats start in **Chat**. Choose **Agent** for tools and extensions. Switch while idle
 to change the next turn without losing history. If a turn won't fit, start a new chat or use
-**Open Local Models** to change **Context tokens** under **Advanced** and reload.
+**Open Local Models** to change **Context tokens** under **Context** and reload.
 
 ## A small first run
 
@@ -457,7 +456,7 @@ are not checked. One that lets you set the base URL and model name may work.
 Report bugs and ask questions in the issue tracker at github.com/adamczhang/Brilliance. Check the
 [known issues](SUPPORT.md#known-issues) first. Include:
 
-- the release (`0.4.6`, or the commit in `MANIFEST.json`) and the Adrenalin driver version;
+- the release (version and commit from `MANIFEST.json`) and the Adrenalin driver version;
 - the cards and the `-Bus` you gave;
 - the profile and anything you changed in it;
 - the exact command, with any key removed;
@@ -477,16 +476,17 @@ $env:MY_KEY = Read-Host 'API key'
 .\serve.ps1 qwen27-preview -Listen 0.0.0.0 -ApiKey env:MY_KEY
 ```
 
-Clients send the key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`. `-ApiKey off` serves
+Use `-ApiKey env:NAME` or `-ApiKey file:PATH`. Clients send `Authorization: Bearer <key>` or
+`X-Api-Key: <key>`. `-ApiKey off` serves
 with no key. Without `-ApiKey`, the profile's own setting stands (`host:` and the key under
 `server:`). `.\serve.ps1 <profile> -Check` prints the host it resolved and why.
 
 | Who | With a key | Without a key |
 |---|---|---|
-| Anyone who can reach the port | Health probes, the dashboard page, the terms pages | Also: inference on every model in the profile (a request loads a model), telemetry (`/metrics`, `/stats`, `/sessions`, `/server_info`, `/props`, `/history`), model pages and Sandbox chat |
+| Anyone who can reach the port | Health probes, the dashboard page, the terms pages | Also inference, model pages, Sandbox chat and model telemetry such as `/stats` and `/history?model=NAME`. Requests can load models. |
 | A key holder, from any address | Everything, including the admin routes | Not applicable |
-| A browser or client on the server's own machine | Everything | Also: the admin routes that only read (`/diagnostics`, `/admin/fleet`), and model file paths, while no operator key is set |
-| An operator key holder (`operator-key-env:`), from any address | Not applicable | Everything, including the admin routes that change the server |
+| A local client without credentials | Same public pages and probes as other clients | Same access as other clients. Loopback alone grants no operator access. |
+| An operator key holder (`operator-key-env:`), from any address | Not applicable | Inference, protected reads and administrative changes |
 
 - **One key for every role.** The key also opens the admin routes: loading, unloading and holding
   models, `/admin/reload`, `/diagnostics`, the fleet view, cache resets and model file paths. There
@@ -495,7 +495,8 @@ with no key. Without `-ApiKey`, the profile's own setting stands (`host:` and th
   model paths, loading, unloading, reloading, cache resets, LoRA and
   control vectors are refused, on the server's own machine too, until `server:` names the variable
   that holds the key: `operator-key-env: MY_OPERATOR_KEY`. Requests send it like an API key, and the
-  dashboard asks for it once.
+  dashboard asks for it once. Fleet history (`/history` without a model) is also protected.
+  The explicit trusted-LAN setting can open read-only status routes. Changes still require a key.
 - **Web pages on another site are refused without a key.** To use the server from a web application
   in the browser, list its origin under `server:`: `cors-origin: [http://127.0.0.1:3000]`.
 - **Without a key, the firewall decides who gets in.** Allow the port from the private network
@@ -503,9 +504,8 @@ with no key. Without `-ApiKey`, the profile's own setting stands (`host:` and th
   warning at startup.
 - `/health` and `/ping` answer keyless callers with `{"status": ...}` only, and never load a model.
   `?model=NAME` reports that model's state.
-- **Behind a reverse proxy on the same machine,** set a key, or make the proxy pass the client's
-  `Host` header unchanged (nginx: `proxy_set_header Host $host;`). Otherwise remote clients can look
-  local and read the admin routes that only read. Put TLS at the proxy: the key itself is not encrypted.
+- **Behind a reverse proxy**, use TLS and an API key. A forwarded `Host` header does
+  not authenticate the client.
 
 ### As a Windows service (preview)
 
@@ -551,8 +551,9 @@ the one the start printed, with one process per card as well.
 
 ## The profiles
 
-Speeds, memory needs and known limits for each model are in
-[SUPPORT.md, "At a glance"](SUPPORT.md#at-a-glance). What is refused, and what to use instead, is in
+This selection includes all recommendations and some alternatives. For the full list, see
+`profiles\` in the ZIP or **Local Models → All** in Desktop. For memory and speed, see
+[Windows support](SUPPORT.md#at-a-glance). What is refused, and what to use instead, is in
 [Not supported and refused](SUPPORT.md#not-supported-and-refused). **Recommended** marks the
 profile to use for each model family and card count.
 
@@ -571,7 +572,7 @@ KV cache, which can hold fewer tokens than the two multiplied (see the notes bel
 | `flashnext-1card` | Qwen3.8-Flash-Next IQR-V4 | 1 | Preview; needs about 80 GiB free RAM | 200K x 4 | MTP |
 | `gemma4-31b-1card` | Gemma 4 31B a4 | 1 | Qualified | 32K x 2 | MTP |
 | `gemma4-12b-1card` | Gemma 4 12B i8g | 1 | Qualified | 32K x 4 | MTP |
-| `relic-y2k-20b-iq8r-v4-1card` | Relic-Y2K-20B-Chat IQ8R-V4 (text) | 1 | Preview, **recommended** | 32K x 1 | off |
+| `relic-y2k-20b-iq8r-v4-1card` | Relic-Y2K-20B-Chat IQ8R-V4 (text) | 1 | Preview | 32K x 1 | off |
 | `inkling2-mini-iqr-v4-1card` | Inkling 2 Mini IQ4R-V4 (text, tools, pictures) | 1 | Preview, **recommended** | 128K x 4 | DFlash2 |
 | `qwen36-35b-2card` | Qwen3.6-35B-A3B IQ8R | 2 | Qualified, **recommended** | 32K x 4 | MTP |
 | `qwen4-35b-1card-df2` | Qwen4-35B-A3B IQ4R-V4 + DFlash2 (text, tools, pictures, video) | 1 | Preview, **recommended** | 200K x 4 | DFlash2, adaptive |
@@ -598,9 +599,9 @@ KV cache, which can hold fewer tokens than the two multiplied (see the notes bel
 | `hy41-4card` | Hy4.1 Flash INT4 by dad-vibes (text, tools, pictures, video) | 4 | Preview | 32K, 8 slots | DFly2.1 |
 | `hy41-iqr-4card` | Hy4.1 Flash IQR-V4 4.66 bpw V2 by Pearcenator (text, tools, pictures, video) | 4 | Preview, **recommended** | 64K per request, up to 16 sharing KV | DFly2.1 |
 | `hy41-ktq-4card` | Hy4.1 Flash KTQ M350 (text, tools, pictures, video) | 4 | Preview | 64K x 8 planned | DFly2.1 |
-| `hy4-4card-m410` | Hy4-flash EXL3-V3 m410 (text, tools, pictures, video) | 4 | Preview, **recommended** | 64K x 8 | DFly2 |
+| `hy4-4card-m410` | Hy4-flash EXL3-V3 m410 (text, tools, pictures, video) | 4 | Preview | 64K x 8 | DFly2 |
 | `hy4-2card-m300` | Hy4-flash EXL3-V3 m300 (text, tools, pictures, video) | 2 | Preview | 32K x 2 | DFly2 |
-| `hy4-2card-m300-batch2048` | Hy4-flash EXL3-V3 m300, smaller prefill batches (text, tools, pictures, video) | 2 | Preview, **recommended** | 32K x 2 | DFly2 |
+| `hy4-2card-m300-batch2048` | Hy4-flash EXL3-V3 m300, smaller prefill batches (text, tools, pictures, video) | 2 | Preview | 32K x 2 | DFly2 |
 | `nemochonk-nano-iq2r-xl-df2-1card` | Nano IQ2R-XL with pictures | 1 | Preview, **recommended** | 32K x 1 | DFlash2 |
 | `nemochonk-nano-iq2r-xl-df2-2card` | Nano IQ2R-XL with pictures | 2 | Preview | 32K x 1 | DFlash2 |
 | `nemochonk-flash-pruned-iq3r-gptq-4card` | Pruned Flash GPTQ with pictures | 4 | Preview | 32K x 1 | MTP 3 and suffix |
@@ -609,6 +610,8 @@ KV cache, which can hold fewer tokens than the two multiplied (see the notes bel
 | `nemochonk-nano-ktq-2card-mtp` | Nano H385 with pictures | 2 | Preview | 32K x 1 | adaptive MTP |
 | `nemochonk-flash-pruned-4card` | Pruned Flash IQ3R-S with pictures | 4 | Preview, **recommended** | 32K x 1 | MTP 3 and suffix |
 | `deepseek41-4card-pearcenator-v2` | DeepSeek 1214 V2 with pictures | 4 | Preview, **recommended** | 32K x 1 | DSpark proposes 5, verifies 3 for greedy requests or 1 to 5 with sampling, and reuses matching text |
+| `deepseek41-4card-pearcenator-v2-equal` | DeepSeek 1214 V2 for concurrent text on similar or unknown PCIe links | 4 | Preview | 32K x 16 | DSpark, six draft lanes, 96 experts per rank. Vision uses pinned RAM. |
+| `deepseek41-4card-pearcenator-v2-uneven` | DeepSeek 1214 V2 for concurrent text on two faster and two slower PCIe links | 4 | Preview | 32K x 16 | DSpark, six draft lanes, 92/100/100/92 experts. Vision uses pinned RAM. |
 | `nemochonk-nano-2card` | NemoChonk Nano IQ8R (text, tools, pictures) | 2 | Preview | 32K x 1 | MTP 2 |
 | `nemosand-nano-2card` | NemoSand Nano H385 Q8_0 (text) | 2 | Preview | 4K x 8 | MTP 3 |
 | `nemosand-nano-2card-long` | the same, prefix cache on | 2 | Preview | 128K x 2 | MTP 3 |
@@ -618,14 +621,14 @@ KV cache, which can hold fewer tokens than the two multiplied (see the notes bel
 | `deepseek41-4card-wave4` | DeepSeek-V4.1-Flash-1214 IQR-V4 u2fast (text, pictures), 52 GiB pool with recorded expert activity | 4 | Preview | 32K x 1 | DSpark 5 |
 | `deepseek41-4card-heat36` | DeepSeek-V4.1-Flash-1214 IQR-V4 u2fast (text, pictures), 42 GiB pool with recorded expert activity | 4 | Alternative | 32K x 1 | off |
 | `deepseek41-4card-pool36` | DeepSeek-V4.1-Flash-1214 IQR-V4 u2fast (text, pictures), 42 GiB pool without a recording | 4 | Alternative | 32K x 1 | off |
-| `deepseek41-2card` | IQR-V4 u2fast (text, pictures), one process per card | 2 | **Recommended** | 32K x 1 | off |
+| `deepseek41-2card` | DeepSeek-V4.1-Flash-1214 IQR-V4 u2fast (text, pictures), one process per card | 2 | Runs | 32K x 1 | off |
 | `deepseek41-2card-oneproc` | the same, one process | 2 | Unverified on 1214 | 32K x 1 | off |
 | `ernie55-4card-iq3rs-ppc-dspark` | ERNIE-5.5-Flash-Preview IQ3R-S (text, tools), one process a card | 4 | Preview, **recommended** | 32K x 1 | DSpark |
 | `ernie55-4card-iq3rs-dspark` | the same, one process | 4 | Preview | 16K x 1 | DSpark |
 | `ernie55-4card-ppc` | ERNIE-5.5-Flash-Preview MXFP4 experts, IQ8R trunk (text, tools), one process per card | 4 | Preview | 16K x 1 | DSpark 7 adaptive |
 | `ernie55-4card` | ERNIE-5.5-Flash-Preview IQ8R trunk (text, tools), one process | 4 | Preview | 16K x 1 | off |
 | `ernie55-2card-iqr` | ERNIE-5.5-Flash-Preview, eniga's IQR-V4 (text, tools) | 2 | Preview, **recommended**; start with about 95 GiB free RAM | 128K x 4 | DSpark |
-| `glm53-flash-4card-ppc-decode-mtp` | GLM-5.3-Flash IQR-V4 + native MTP (text, tools, pictures), one process a card | 4 | Preview, **recommended** | 64K x 1 | MTP 2 |
+| `glm53-flash-4card-ppc-decode-mtp` | GLM-5.3-Flash IQR-V4 + native MTP (text, tools, pictures), one process a card | 4 | Preview | 64K x 1 | MTP 2 |
 | `glm53-flash-4card-ppc-decode` | GLM-5.3-Flash IQR-V4 (text, tools, pictures), one process a card | 4 | Preview, smaller download | 64K x 1 | off |
 | `glm53-flash-4card-ppc` | the same, staged prefill | 4 | Preview | 64K x 1 | off |
 | `glm53-flash-4card` | GLM-5.3-Flash IQR-V4 (text, tools, pictures), one process | 4 | Preview | 64K x 1 | off |
@@ -650,17 +653,18 @@ KV cache, which can hold fewer tokens than the two multiplied (see the notes bel
 | `nemotron-cascade-3-30b-iq6r-1card` | Nemotron Cascade 3 30B IQ6R, kr4ckhe4d's (text, tools) | 1 | Preview, **recommended** | 256K x 4 | off |
 | `nemotron-cascade-3-30b-iq4r-1card` | Nemotron Cascade 3 30B IQ4R-V4, freqmodn's (text, tools) | 1 | Preview | 256K x 4 | off |
 | `ling-sante-w4a8-2card` | Ling 3.0 Flash Sante W4A8 | 2 | Preview | 65,536 tokens × 1 | Fixed native MTP, depth 2 |
-| `ling-sante-w4a8-4card` | Ling 3.0 Flash Sante W4A8 | 4 | Preview, **recommended** | 65,536 tokens × 8 | Fixed native MTP, depth 2 |
-| `ling-sante-exl3-m300-2card` | Ling 3.0 Flash Sante EXL3-V3 m300 | 2 | Preview, **recommended** | 98,304 tokens × 4 | Fixed native MTP, depth 2 |
+| `ling-sante-w4a8-4card` | Ling 3.0 Flash Sante W4A8 | 4 | Preview | 65,536 tokens × 8 | Fixed native MTP, depth 2 |
+| `ling-sante-exl3-m300-2card` | Ling 3.0 Flash Sante EXL3-V3 m300 | 2 | Preview | 98,304 tokens × 4 | Fixed native MTP, depth 2 |
 | `ling-sante-exl3-m300-4card` | Ling 3.0 Flash Sante EXL3-V3 m300 | 4 | Preview | 65,536 tokens × 8 | Fixed native MTP, depth 3 |
 | `sandbox` | One entry for each one-process profile | as `-Bus` names | Preview | as each profile | as each profile |
 
 ### Notes on the profiles
 
-- **One process per card (PPC)** can increase the pin budget. Both layouts can
-  stream experts. The server chooses a layout automatically unless the profile
-  specifies one. Run `-Advise` to compare memory plans and check the actual tiers
-  after loading. See [pinning and streaming](MEMORY.md#4-one-process-a-card).
+- **Expert placement.** One process per card (PPC) can raise the Windows
+  pin limit. Both layouts can use pinned RAM, stream overflow and promote
+  frequently used experts into VRAM. Check [examples by profile](MEMORY.md#examples-from-shipped-profiles)
+  to see which features each layout uses. Run `-Advise` to compare memory
+  plans before loading.
 - **How much fits in the KV cache** on the test machine: five full 32K requests for `qwen27-preview`
   and eight for `minicpm5-2b-1card`, 55.6K tokens for `qwen27-iq8r-1card`, 262K for `flashnext-2card`
   and 919K for `flashnext-4card`. Your startup log prints your figure (`kv cache ... tokens`).
@@ -699,7 +703,7 @@ KV cache, which can hold fewer tokens than the two multiplied (see the notes bel
 - **Mistral Medium 3.5:** the vision profile uses EAGLE by default. `-Fetch` gets the drafter and the
   4.99 GiB Pixtral picture tower from their separate repositories. `-Draft off` disables drafting
   and keeps pictures available in the vision profile.
-- **Sandbox:** a request or Sandbox Start can load any of its models, and models stay loaded
+- **Sandbox:** a request or an authenticated Sandbox Start can load any of its models, and models stay loaded
   together when they fit. With `.\serve.ps1 sandbox -Bus 3,9` the launcher drops entries that need
   more than two cards. Switching to LTX on one card once gave a VRAM-admission 503; LTX worked when
   loaded first.
@@ -769,6 +773,11 @@ the CPU; EmbeddingGemma 2 is Qualified there. A CPU-only package (`-win64-cpu`) 
 |---|---|
 | `README.txt` | Desktop and API launch instructions and folder requirements |
 | `docs/DASHBOARD.md` | Desktop and browser dashboard guide |
+| `docs/SERVER.md`, `docs/AGENT-INSTRUCTIONS.md` | Server launch and client setup |
+| `docs/VALIDATE-RDNA4.md` | Consumer GPU validation |
+| `docs/NEMOCHONK.md`, `docs/LOOP.md`, `docs/HC-CASCADE.md`, `docs/GGUF-CODER.md` | Model-specific guides |
+| `docs/DEEPSEEK-COMPUTER-USE.md` | Computer use setup |
+| `runtime\brt\`, `runtime\python\`, `tools\goose\` | Windows engine, embedded Python and the Goose ACP agent |
 | `docs/SUPPORT-UPLOADS.md` | Prepare a support report |
 | `docs/PREVIEW.md` | This quick start |
 | `docs/SUPPORT.md` | Every model's status, memory and speed; known issues; what is refused |
@@ -790,59 +799,11 @@ terms. Review `/terms/licenses/nemosand` before serving. The component notice an
 Section 2 exclusion ship in `share/doc/radiance/third_party/NemoSand.LICENSE`.
 Keep that notice with copies and derivatives.
 
-The models are not in the package. Each model's own licence governs; this is not legal advice. The
-server shows each licence's full text at `/terms/licenses`, and the same files are in
-`share\doc\radiance\model-licenses`. "Pass on" means `TERMS-OF-USE.md` carries use restrictions you
-must pass to the people you serve.
-
-**No use restrictions to pass on:**
-
-| Model (repository) | Licence |
-|---|---|
-| Qwen3.8-27B (`StillDeadcode/qwen3.8-27b-iqr-v4`) | Apache 2.0 |
-| MiniCPM5-2B IQ8R (`StillDeadcode/minicpm5-2b-iq8r`) | Apache 2.0 |
-| Qwen3-ASR 1.7B (`Qwen/Qwen3-ASR-1.7B-hf`) | Apache 2.0 |
-| Gemma 4 31B a4 and 12B i8g (`keptn/gemma4-31b-a4`, `keptn/gemma4-12b-i8g`) | Apache 2.0, as Google's Gemma 4 |
-| Qwen3.6-35B-A3B IQ8R (`StillDeadcode/qwen3.6-35b-a3b-iq8r`) | Apache 2.0 |
-| Ministral 3 3B Instruct (`mistralai/Ministral-3-3B-Instruct-2512-BF16`) | Apache 2.0 |
-| ERNIE-5.5-Flash-Preview (`gostar77/ernie-5.5-flash-iq8r-dspark-radiance`) | Apache 2.0, as Baidu's release |
-| Qwen4-35B-A3B (`davetha/...`, `StillDeadcode/qwen4-35b-a3b-iq8r-rtn`, `rkcth/...`) | Apache 2.0, as stated by each container's maker. RadixArk's DFlash2 drafter, merged into two of them, states no licence |
-| Qwen4-35B-A3B IQ6R + MTP (historical `gostar77/qwen4-35b-a3b-iq6r-radiance` download) | Apache 2.0 applies to existing copies |
-| Nemotron 3.5 Rerank 8B (`nvidia/Nemotron-3.5-Rerank-8B-BF16`) | OpenMDW 1.1: a copy you pass on keeps the licence and notices |
-| Nemotron 3.5 Bolt E4B I8G and A4, and 74B-A9B W4A8 | OpenMDW 1.1. E4B's Gemma 4 base is Apache 2.0. Keep the applicable licences and notices when passing on a copy |
-| Nemotron Cascade 3 30B (`kr4ckhe4d/Nemotron-Labs-Cascade-3-30B-A3B-Radiance-IQ6R`, `freqmodn/Cascade-3-30B-A3B-rad-iq4r-v4`) | OpenMDW 1.1: a copy you pass on keeps the licence and notices. kr4ckhe4d's file was calibrated on chats from HuggingFaceH4/no_robots (CC-BY-NC-4.0), as [its model card](https://huggingface.co/kr4ckhe4d/Nemotron-Labs-Cascade-3-30B-A3B-Radiance-IQ6R) says |
-| GLM-5.3-Flash IQR-V4 (`animusnull/glm-5.3-flash-iqr-v4` and `AustinM731/glm-5.3-flash-iqr-v4-mtp`) | MIT, Copyright (c) 2026 Z.AI Co., Ltd: a copy keeps the notice and licence |
-| GPT-OSS 120B IQ4R-V4 (`AustinM731/gpt-oss-120b-iq4r-v4`) | Apache 2.0 |
-| Relic-Y2K-20B-Chat (`dad-vibes/ChatY2K-IQ8R-V4-Radiance`) | Apache 2.0 |
-| Ornith 1.5 (`keptn/ornith-1.5-9b-iq8r`, `keptn/ornith-1.5-35b-a3b-w4a8`, `keptn/ornith-1.5-122b-w4a8-dflash2`) | MIT, Copyright (c) 2026 deepreinforce.ai. The 122B DFlash2 drafter is Apache 2.0 |
-| Ling 3.0 Flash Sante (`keptn/ling-3.0-flash-sante-w4a8`, `keptn/ling-3.0-flash-sante-exl3`) | MIT, Copyright (c) inclusionAI |
-| DeepSeek-V4.1-Flash-1214 (`Pearcenator/DeepSeek-V4.1-Flash-1214-YOCO-RCO-IQR-V4-RAD`) | MIT, Copyright (c) 2023 DeepSeek: a copy keeps the notice and licence |
-
-None of these repositories is gated; of the ones below, only those marked **Gated** are. Community containers are conversions, not releases of the
-original makers. bakon3's DeepSeek container is under the same MIT licence but edits 18
-attention-output projections to remove the model's refusal direction ("abliterated"), so it
-refuses less than DeepSeek's model.
-
-**Use restrictions or commercial conditions:**
-
-| Model (repository) | Licence | What applies |
-|---|---|---|
-| Ideogram 4.6 Dev (`dad-vibes/Ideogram-4.6-dev-IQ8R-V4-Radiance`) | Ideogram Non-Commercial Model Agreement | Non-commercial use and limited commercial rights for qualifying businesses under US$1 million in annual revenue. Commercial Model Services and charging for copies of the weights require a separate written agreement. Pass on the [terms, Acceptable Use Policy and container notice](TERMS-OF-USE.md#ideogram-46-dev-pictures). |
-| Qwen3.8-Flash-Next (`StillDeadcode/qwen3.8-next-flash-iqr-v4`) | Qwen Community License 1.0 | A business selling model inference or fine-tuning to others, or an AI work-assistant business, needs a licence from Qwen before commercial use (model-business@notice.qwencloud.com). Internal use needs none. A product over 100 million monthly users or US$20 million monthly revenue must show the model's name. Nothing to pass on. |
-| Hy4.1 Flash (`Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD`, `dad-vibes/Hy4.1-Flash-INT4-W4A8-FP8-rad-DFLY2`, `Dyluhn/Hy4.1-flash-KTQ-3.5bpw-radiance`) and Hy4-flash (`keptn/hy4-flash-exl3`, `keptn/hy4-flash-iqr`) | Tencent Hy License 1.0 | A business giving others general model access needs a licence from Tencent once its revenue exceeds US$50 million in 12 months, or above 100 million monthly users (hy_partners@tencent.com). Internal use is excepted. A copy keeps the licence and `NOTICE` attributions. Nothing to pass on. |
-| Mistral Medium 3.5 (`dad-vibes/Mistral-Medium-3.5-128B-*-rad`: Q4_K_M, Q4_K_S-EAGLE, EAGLE, vision) | Mistral AI Modified MIT | No rights for a company, or the user's employer, whose monthly revenue exceeded US$20 million the month before: it needs a commercial licence (sales@mistral.ai). A copy keeps the notices. **Pass on.** |
-| NemoChonk Nano and Flash (`danielcherubini/NemoChonk-Nano-95B-A7B-Preview-Radiance`, `Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD`, `1337Hero/nemochonk-nano-native-radiance`, `keptn/nemochonk-nano-95B-a7b-preview-ktq`, `EuLocal-Ai/NemoChonk-Flash-422B-A24B-IQ8R-Radiance`, `Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD`, `gostar77/NemoChonk-Flash-422B-IQ3R-Pruned-RAD`) | Mistral 5 Ecosystem Open-Weight License | A Model as a Service business, or a group with over US$1 billion revenue in 12 months, needs a commercial licence from Mistral before use (https://mistral.ai/contact/). Section 3 excepts temporary internal tests. A copy keeps the notices. |
-| Inkling 2 Mini (`StillDeadcode/inkling-2-mini-iq4r-v4`) | Apache 2.0 | Thinking Machines' Model Acceptable Use Policy applies (https://thinkingmachines.ai/model-acceptable-use-policy/). |
-| EmbeddingGemma 2 (`google/embeddinggemma-2`) | Apache 2.0 | The Gemma Prohibited Use Policy. **Pass on.** |
-| Muse Glimmer 30B (`StillDeadcode/muse-glimmer-30b-iq8r-dflash`) | Apache 2.0 | Meta's Muse Glimmer Usage Policy: you must not use it, or let others use it, for the uses it lists. **Pass on.** |
-| Muse Glimmer 1.5 30B (`Danielkgr/Muse-Glimmer-1.5-30B-IQ8R-Radiance`) | Apache 2.0 | Meta's Muse Glimmer Usage Policy: you must not use it, or let others use it, for the uses it lists. **Pass on.** |
-| Muse Glimmer 1.5 30B KTQ-v1 (`keptn/muse-glimmer-1.5-30b-ktq`) | Apache 2.0 | Meta's Muse Glimmer Usage Policy: you must not use it, or let others use it, for the uses it lists. **Pass on.** |
-| Muse Glimmer 1.5 30B U5 (`Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance`) | Apache 2.0 | Meta's Muse Glimmer Usage Policy: you must not use it, or let others use it, for the uses it lists. **Pass on.** |
-| SDXL 1.0 | CreativeML Open RAIL++-M | Hosting allowed. The use restrictions of paragraph 5 and Attachment A must be passed on as enforceable terms. **Pass on.** Its CLIP tokenizer is OpenAI's, MIT. |
-| LTX-2.5 distilled (`StillDeadcode/radiance-ltx-2.5-distilled-iq8r`) | LTX-2.x Community License (Lightricks) | **Gated.** Free under US$10M yearly revenue; above it, only non-commercial use without a paid licence (licensing@ltx.io). Use restrictions apply to the model and its videos. **Pass on.** Videos must say plainly they are machine-made; keep the AI-generated marking Brilliance writes into every MP4. |
-| FLUX.3 [klein] (`StillDeadcode/radiance-flux-3-klein-iq8r`) | FLUX Kommunity License (Black Forest Labs) | **Gated.** Non-commercial, except a Qualifying User under US$5M yearly revenue may use the pictures commercially, with content filtering or review and AI disclosure where the law requires. **Pass on.** |
-| Krea 2 Turbo (`StillDeadcode/krea-2-turbo-radiance-iq8r`) | Krea 2 Community License | **Gated.** Commercial use only under US$1M yearly revenue; above it, an enterprise licence (opensource@krea.ai). Content filtering required. A copy's name starts with "Krea". **Pass on.** |
-| Qwen-Image 2.1 (`StillDeadcode/radiance-qwen-image-2.1-iq8r`) | Qwen RESEARCH LICENSE AGREEMENT | Research and evaluation only; commercial use needs a licence (model-business@notice.qwencloud.com). A derived model must say "Built with Qwen" or "Improved using Qwen". **Pass on** the non-commercial limit. |
+The package contains no model weights. Before downloading or serving a model, check the
+model licence index in `share/doc/radiance/model-licenses/index.md` for its licence and any
+additional use policy. The server exposes the texts at `/terms/licenses`. The packaged
+[terms template](TERMS-OF-USE.md) lists restrictions to pass on to users. Adapt it for the
+models you actually serve. Check the repository for the exact conversion as well.
 
 More on the gated and restricted ones:
 

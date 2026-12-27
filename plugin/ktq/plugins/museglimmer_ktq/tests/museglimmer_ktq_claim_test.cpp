@@ -121,6 +121,31 @@ void check_chat_format(void* h) {
     check(f->reasoning_in_prompt == RAD_CHAT_THINK_NEVER, "chat format reasoning_in_prompt");
 }
 
+/* Issue #64: the plugin's boolean swa-kv-bf16 option must be exported for the ABI option
+ * loader under museglimmer_ktq's own scope, defaulting to false. */
+void check_plugin_options(void* h) {
+    const auto cnt_fn = reinterpret_cast<int (*)()>(dlsym(h, "rad_plugin_option_count"));
+    const auto at_fn =
+        reinterpret_cast<const RadOptionSpec* (*)(int)>(dlsym(h, "rad_plugin_option_at"));
+    check(cnt_fn != nullptr && at_fn != nullptr,
+          "rad_plugin_option_{count,at} present (issue #64)");
+    if (!cnt_fn || !at_fn) return;
+    check(cnt_fn() == 1, "rad_plugin_option_count == 1");
+    const RadOptionSpec* s = at_fn(0);
+    check(s != nullptr, "rad_plugin_option_at(0) present");
+    if (s) {
+        check(s->key != nullptr && std::strcmp(s->key, "swa-kv-bf16") == 0,
+              "option key == swa-kv-bf16");
+        check(s->type == RAD_OPT_BOOL, "option type == RAD_OPT_BOOL");
+        check(s->deflt != nullptr && std::strcmp(s->deflt, "false") == 0,
+              "option default == false");
+        check(s->values == nullptr && s->n_values == 0, "bool option has no enum values");
+        check(s->help != nullptr && std::strstr(s->help, "i8") != nullptr,
+              "option help states the i8 requirement");
+    }
+    check(at_fn(-1) == nullptr && at_fn(1) == nullptr, "rad_plugin_option_at bounds");
+}
+
 void claims(const std::string& so) {
     void* h = dlopen(so.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!h) {
@@ -157,6 +182,7 @@ void claims(const std::string& so) {
     check(dlsym(h, "rad_arch_step") != nullptr, "rad_arch_step");
     check_probe(h);
     check_chat_format(h);
+    check_plugin_options(h);
     dlclose(h);
 }
 

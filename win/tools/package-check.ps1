@@ -217,8 +217,8 @@ Result ($unwanted.Count -eq 0) "Nano excludes conversion tools and retired nativ
 $recommendations = Join-Path $root 'libexec\brilliance\recommended.json'
 if (Test-Path -LiteralPath $recommendations -PathType Leaf) {
   $setup = [IO.File]::ReadAllText($recommendations) | ConvertFrom-Json
-  $relic = @($setup.recommended | Where-Object profile -eq 'relic-y2k-20b-iq8r-v4-1card')
-  Result ($relic.Count -eq 1 -and $relic[0].tp -eq 1 -and $relic[0].download_gib -eq 19.80) 'Setup lists Relic IQ8R-V4 for one card'
+  $one = @($setup.recommended | Where-Object profile -eq 'qwen4-35b-1card-df2')
+  Result ($one.Count -eq 1 -and $one[0].tp -eq 1 -and $one[0].download_gib -eq 39.85) 'Setup lists Qwen4-35B DF2 for one card'
   foreach ($name in 'nemochonk-nano-iq2r-xl-df2-1card','nemochonk-nano-ktq-next-m382-2card','nemochonk-flash-pruned-4card','deepseek41-4card-pearcenator-v2') {
     $pick = @($setup.recommended | Where-Object profile -eq $name)
     Result ($pick.Count -eq 1 -and $pick[0].download_gib -gt 0 -and $pick[0].total_tok_s -gt 0) "Setup lists $name with size and decode speed"

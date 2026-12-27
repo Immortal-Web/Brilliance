@@ -16,6 +16,7 @@ operator has replaced them).
 | MiniCPM5-2B | Apache 2.0 | `/terms/licenses/apache-2.0` |
 | Inkling 2 Mini | Apache 2.0 | `/terms/licenses/apache-2.0`; Thinking Machines' Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/ |
 | Hy4-flash | Tencent Hy License 1.0, Tencent (a separate licence for large MaaS businesses, Section 10) | `/terms/licenses/tencent-hy-1.0` |
+| Hy4.1 Flash | Tencent Hy License 1.0, Tencent (see Section 10 for commercial conditions) | `/terms/licenses/tencent-hy-1.0` |
 | ERNIE-5.5-Flash-Preview | Apache 2.0 (Baidu's release; gostar77's container is a quantised derivative under the same terms) | `/terms/licenses/apache-2.0` |
 | GLM-5.3-Flash | MIT License, Copyright (c) 2026 Z.AI Co., Ltd | `/terms/licenses/glm-5.3-flash-mit` (from `animusnull/glm-5.3-flash-iqr-v4`, also used by `AustinM731/glm-5.3-flash-iqr-v4-mtp`) |
 | Qwen3-ASR 1.7B (transcription) | Apache 2.0 | `/terms/licenses/apache-2.0` |

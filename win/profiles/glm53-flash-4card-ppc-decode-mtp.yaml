@@ -31,6 +31,7 @@ models:
     mm-max-patches: 4096
     vision-tower-placement: ram
     num-speculative-tokens: 2
+    # Fixed placement gave faster first-request decode and lower total time across three prompts.
     deterministic: true
     prefill-stage: auto
     expert-profile: glm53-expert-profile.json

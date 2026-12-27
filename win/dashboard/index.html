@@ -338,6 +338,8 @@
                     <label>Drafting <span data-glossary="drafting"></span> <select id="drafting"><option value="default">Profile default</option><option value="off">Off</option></select></label>
                   </div>
                   <div class="api-settings">
+                    <label id="swa-kv-option" hidden><input type="checkbox" id="swa-kv" aria-describedby="swa-kv-help"> BF16 sliding-window KV</label>
+                    <p class="hint" id="swa-kv-help" hidden>Recent sliding-window tokens use BF16 while global and draft caches stay INT8. Opting in uses more GPU memory and pinned RAM.</p>
                     <label><input type="checkbox" id="api-mode"> Enable local API</label>
                     <div id="api-auth-fields" hidden>
                       <label for="api-auth">API key reference</label>

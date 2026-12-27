@@ -452,7 +452,52 @@ try {
   await evalPage(`(() => { const m = ${$("#launch-message")}; m.textContent = "Another error the key field does not fix."; m.classList.add("error"); })()`);
   await evalPage(`${$("#api-auth")}.dispatchEvent(new Event("input", { bubbles: true }))`);
   assert.equal(await text("#launch-message"), "Another error the key field does not fix.");
-  pass("key-refusal-clears", "cleared on key input; other errors kept");
+
+  // 9e2. Opt-in BF16 sliding-window KV shows only for eligible INT8 Glimmer profiles, defaults off,
+  // and is cleared on reset and on switching away, so a stale choice can never be sent.
+  const glimmerCatalog = `(c) => {
+    const eligible = c.profiles.find((p) => p.entries.length === 1 && !p.pipeline) || c.profiles[0];
+    eligible.entries[0].swa_kv_plugin = "museglimmer_ktq";
+    window.__swaProfile = eligible.profile;
+    return c;
+  }`;
+  await open({ "/api/catalog": glimmerCatalog }, "#models");
+  await evalPage(`document.querySelector('[data-filter="all"]').click()`);
+  const glimmer = await evalPage("window.__swaProfile");
+  assert(glimmer, "a mocked eligible Glimmer profile");
+  const selectProfile = (name) => evalPage(`(() => {
+    const row = [...document.querySelectorAll("#model-list [data-profile]")]
+      .find((r) => r.dataset.profile === ${JSON.stringify(name)});
+    if (row) row.click();
+    document.querySelector("#load-settings").open = true;
+    return Boolean(row);
+  })()`);
+  assert(await selectProfile(glimmer), "the eligible profile row is shown");
+  assert.equal(await text("#swa-kv-option"), "BF16 sliding-window KV");
+  assert(await visible("#swa-kv-option"), "the checkbox shows for eligible INT8 Glimmer");
+  assert(await visible("#swa-kv"), "the checkbox itself is visible");
+  assert(await visible("#swa-kv-help"), "the help shows with the checkbox");
+  const widths = await evalPage(`({ swa: ${$("#swa-kv")}.getBoundingClientRect().width,
+    api: ${$("#api-mode")}.getBoundingClientRect().width })`);
+  assert(widths.swa > 0 && widths.swa <= widths.api + 1, "compact checkbox width comparable to the API checkbox");
+  assert(!(await evalPage($("#swa-kv") + ".checked")), "default off");
+  assert.equal(await text("#advanced-summary"), "Defaults");
+  await evalPage($("#swa-kv") + ".click()");
+  assert(await evalPage($("#swa-kv") + ".checked"), "checkbox opt-in sticks");
+  assert.equal(await text("#advanced-summary"), "SWA BF16");
+  assert(await visible("#reset-preset"), "reset is offered for the opt-in");
+  await evalPage($("#reset-preset") + ".click()");
+  assert(!(await evalPage($("#swa-kv") + ".checked")), "reset clears the opt-in");
+  assert(!(await visible("#reset-preset")), "reset hides once defaults are restored");
+  await evalPage($("#swa-kv") + ".click()");
+  const other = await evalPage(`[...document.querySelectorAll("#model-list [data-profile]")]
+    .map((r) => r.dataset.profile).find((p) => p !== ${JSON.stringify(glimmer)})`);
+  assert(other, "a noneligible profile row exists");
+  assert(await selectProfile(other), "the noneligible profile row is shown");
+  assert(!(await visible("#swa-kv-option")), "the checkbox is hidden for noneligible profiles");
+  assert(!(await visible("#swa-kv-help")), "the help is hidden for noneligible profiles");
+  assert(!(await evalPage($("#swa-kv") + ".checked")), "switching clears the stale opt-in");
+  pass("key-refusal-clears", "cleared on key input; other errors kept; Glimmer BF16 sliding-window KV opt-in, reset and noneligible hide");
 
   // 9f. New chats default to Chat: no / and @ hints in the composer; Agent brings them back.
   await open({}, "#chat");

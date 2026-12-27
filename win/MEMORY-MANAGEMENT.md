@@ -86,6 +86,13 @@ sit in tiers 1-2. Two levers matter most:
 
 ## 3. Pinned memory on Windows
 
+With `vision-tower-placement: ram`, the tower stays in pinned system memory.
+For image matrix multiplies with at least 256 rows, the GPU can copy a whole
+weight matrix into existing scratch space for reuse across row tiles. This
+requires a compatible alignment, enough free space and a kernel that needs no
+scratch of its own. Otherwise the GPU reads the pinned weights directly. The
+temporary copy changes neither the pin budget nor expert residency.
+
 On one Windows GPU, Qwen4 can use `vision-tower-placement: disk` to pin its tower only
 during image encoding. Keep enough room for that temporary pin if you use images.
 `adaptive-vram-mib` separately makes part of a tiered expert slab reclaimable when
@@ -169,32 +176,31 @@ A pinned-memory probe on the test machine pinned memory in steps with a GPU copy
 
 ## 4. Process per card (PPC)
 
-One process per card (PPC) can raise the Windows pin budget. Both process layouts
-can stream experts. The model's pools control placement. `server.process-per-card: auto`
-chooses a layout using the pin budget and leaves pool sizes unchanged.
+For the user-facing explanation, see [how experts move](MEMORY.md#how-experts-move-during-a-session)
+and [PPC and overflow policies](MEMORY.md#4-one-process-a-card).
+Keep the following decisions independent when diagnosing a profile.
 
-For `placement: expert_tiered`, set `host-pool-mib` under the model to the total
-pinned pool across all ranks. Choose how to handle routed experts outside VRAM and that pool.
+- `server.process-per-card` controls process count. Auto checks pin capacity.
+  `-Advise` compares two plans with the configured pools. Neither operation
+  benchmarks pinning versus streaming or resizes the pools.
+- With `expert_tiered`, `host-pool-mib` and `expert-ram-mib` are totals
+  divided among ranks. A positive ordinary RAM store requires
+  `weights-disk-tier: true`. Explicit `false` and a zero store require all
+  routed weights to fit in VRAM or the pinned pool.
+- `expert-profile` seeds resident priority. `expert-pin-top` protects hot
+  residents with slots. Both process layouts allow live promotion by default.
+  `deterministic: true` fixes residency and prevents loans. `prefill-stage: on`
+  can still stage temporary copies.
+- Compare startup `routed experts` with final `demand reads` on every rank.
+  A dynamic plan can evict cold pool entries back to the file tier even
+  when a rank initially reports `drive 0 B`. Compare the same workload and
+  cache conditions. Record time to first token, decode and total request time.
+  Neither the number of promotions nor a plan alone predicts the winner.
 
-| Overflow policy | Model settings | What to check |
-|---|---|---|
-| Require pinned memory | `weights-disk-tier: false`, `expert-ram-mib: 0` | A shortfall stops the load. |
-| Stage from ordinary RAM | `weights-disk-tier: true`, positive `expert-ram-mib` | Size the store for the overflow. Any remainder can still come from the drive. |
-| Read from the model file | `weights-disk-tier: true`, `expert-ram-mib: 0` | The drive serves overflow directly. |
-
-Run `serve.ps1 <profile> -Advise` after any change. It compares plans that fit,
-preferring fewer file-backed expert bytes, then fewer total unpinned expert bytes.
-It loads no weights and measures no speed. After startup, check the actual bytes in
-each rank's `routed experts` line. A configured limit can exceed actual use.
-`expert-pin-top` protects hot experts in VRAM. `deterministic: true` fixes expert
-placement. Lookup tables and vision towers have separate budgets.
-
-The four-card DeepSeek 1214 V2 and pruned NemoChonk Flash profiles use PPC
-with dynamic placement and 32 GiB and 52 GiB pinned pools respectively.
-Neither streams routed experts from ordinary RAM or disk. DeepSeek's lookup table
-still reads from disk. The two-card DeepSeek 1214 profile also uses PPC, with a
-40 GiB pinned pool, up to 24 GiB of ordinary RAM and file fallback.
-
+Keep single-process GLM 5.3 fixed to avoid file evictions. The base PPC
+and PPC MTP profiles also stay fixed for latency and total time respectively.
+The separate PPC decode profile remains dynamic. For the profile matrix and
+comparisons, see [shipped examples](MEMORY.md#examples-from-shipped-profiles).
 
 Because the budget is per process, giving each card its own process gives each card the whole
 budget. The first Brilliance shipped this as process-per-card serving (`--process-per-card`, chosen
@@ -348,8 +354,8 @@ user-facing description is `win/SUPPORT.md`, "One process a card".
   pins of all models count in the job's one ledger. An unload ends the model's session and returns its memory;
   the processes stay for the next load.
 
-**Moving experts and the cache's loan** are carried, by one process's rule: experts move when
-`deterministic: true` is absent. Each rank moves its own experts. The leader decides how much idle cache
+**Expert promotion and memory loans.** With dynamic placement each rank can
+move eligible experts based on routing history. The leader decides how much idle cache
 to lend (`Engine::loan_tick`); the offer rides the step records, each follower posts what its slab still
 holds, and the leader's cache mark never goes below what any slab may hold (`core/ppc/loan.h`). So a
 loan shrinks a tick or so later than in one process. The activation arena lends on every rank or, when a
@@ -386,12 +392,20 @@ is off in both shapes. The start log then says:
   given the card first and the cache one full-length sequence. Its words "nothing to grow into" are about
   the cache's mapped size, not the loan;
 - `mover: N slots can be lent out of the KV cache`, which is the line that shows the loan is there.
-The mover keeps up to 32 slots free for its swaps besides its own spare ones (`turnover_floor`; more while
-many experts move). The idle fill uses only what is free above that, so an offer of 32 slots or fewer is
-never filled while idle and may show `0 tokens held`: only a swap can put an expert there. An idle cache
-offers fewer slots than that line counts, since it keeps one prefill chunk for itself. After a busy spell more slots stay free, and only later
-steps bring that down, so an idle server may not refill the loan until it serves again. The same mover code
-runs in one process.
+The mover reserves space for swaps before filling borrowed slots with more experts.
+For independent pools it tracks recent promotion requests separately for each
+expert size class. A busy class can keep extra slots free without making every
+other class reserve the same number. The shared arena tracks total demand because
+different classes can use the same space.
+
+For a separate pool, the default floor is 32 slots (`place-turnover-floor`),
+capped by the pool's turnover capacity. The target covers roughly three steps of
+recent requests. A promotion that runs out of slots can temporarily raise the
+reserve across pools. It shrinks over subsequent steps, so an idle server may
+wait until the next request to fill borrowed space again. The shared arena limits
+its turnover reserve to half the memory currently on loan. Both process layouts
+use the same rules.
+
 `placement is static (--deterministic)` means nothing moves or lends, whatever virtual memory does.
 
 **When a request needs lent blocks at once**, the leader asks every card and waits, holding the

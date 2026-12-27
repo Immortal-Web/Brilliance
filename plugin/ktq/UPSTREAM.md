@@ -23,6 +23,22 @@ a separate overlay because the stable tag does not ship that decoder.
 - The other stable architectures, delta libraries, upstream build system,
   converter recipes, CI and release tooling remain outside the Windows map.
 
+### Local Glimmer corrections on r0.7.8
+
+Brilliance adds the opt-in `swa-kv-bf16` option to `museglimmer_ktq` for
+Glimmer with INT8 KV. Preserve the per-layer dtype for both fused and
+separate KV writes, paged attention and tree verification. The DFlash2
+cache follows the original model setting. Keep the option aligned with
+the native `museglimmer` plugin when updating either implementation.
+
+[KTQ #501](https://git.radiance.stilldeadco.de/ktquant/radiance-ktq/pulls/501)
+(`eacb0bdac0a2`) identified two problems reproduced on this tag. Brilliance
+passes logical token ranges to the existing KTQI reranker so adjacent ranks
+cannot both score rows in the same padded block. Glimmer also prepares a
+separate INT8 input when a sibling attention projection uses Trellis weights.
+Keep the rank boundary and mixed projection tests when updating the bundle.
+The newer reduction kernel is outside this tag. The HEPH overlay is unchanged.
+
 ## V1-Next HEPH experts on Windows
 
 From [ktq-2.13.0-r0.0.1-next](https://git.radiance.stilldeadco.de/ktquant/radiance-ktq/commit/c96ac838fdade483a8cc8fbdec51c212ba5324ec),

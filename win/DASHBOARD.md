@@ -135,15 +135,23 @@ section on Welcome contains the optional developer instructions.
    overrides without replacing the file.
    Blank values keep the profile's defaults; the engine port field shows the port the next load uses.
    If the engine port is unavailable, enter a different port and retry. Changes apply on the next load.
-   Each profile remembers its GPUs, context, parallel requests and drafting from its last load, and
-   restores them when you select it again, also after a restart. API mode is chosen for each load.
+   Each profile remembers its GPUs, context, parallel requests, drafting and Glimmer cache choice
+   from its last load, even after a restart. Choose API mode for each load.
+
+   For Glimmer profiles that use INT8 KV, **Advanced → BF16 sliding-window KV** keeps the
+   main model's sliding layers at higher precision. Global attention and the drafter stay
+   at INT8. This uses more GPU memory and pinned RAM. The checkbox starts off. Clear it
+   and reload to return to the profile's settings. Desktop changes only the launch copy.
+   The two-card KTQ M595 profile already uses BF16 throughout, so the checkbox stays hidden.
+   If a custom profile already sets plugin options, edit its YAML directly.
+
    Pipeline profiles (`*-pp2tp2`) run on two GPU pairs and start only with
    `tools\serve-pipe.ps1`, so Desktop doesn't load them. Selecting one shows its command in place of
    the load controls, with this PC's first and last GPU pairs and the model file when it is here
    (placeholders otherwise), and **Copy command**. Run it in PowerShell from the Brilliance folder.
-   On multiple cards, use `serve.ps1 <profile> -Advise` to compare the pinned pool,
-   ordinary RAM and file reads for each process layout. The estimate does not
-   predict speed. See [expert streaming](MEMORY.md#4-one-process-a-card).
+   On multiple cards, run `.\serve.ps1 <profile> -Advise` from the Brilliance folder
+   with the same GPU selection to compare memory plans. To check whether experts
+   actually move into VRAM, see [the log and runtime counters](MEMORY.md#how-to-read-the-evidence).
 5. To check memory before loading, select a built-in one-GPU profile with its detected model
    or a scanned file from **My models**. Choose one discrete GPU explicitly by PCI bus. Stop any running model, open **Memory** and click
    **Estimate GPU memory**. **Planned GPU memory** shows the weights pool and KV cache budgets

@@ -708,20 +708,18 @@ successor to bailing_exl3 at exl3-2.4.1-r3.1, commit 09d77fc18ff38d6928e073b4c65
 Copyright 2026 keptn42 and the radiance contributors, Apache-2.0. The ktqi trellis decode
 implements exllamav3's format, Copyright (c) 2025 Turboderp, MIT. See
 win/licenses/radiance-ktq.NOTICE and the accompanying licence files.
-The V1-Next HEPH support comes from the same project, tag ktq-2.13.0-r0.0.1-next,
+The V1-Next HEPH kernel (libr4d_heph) comes from the same project, tag ktq-2.13.0-r0.0.1-next,
 commit c96ac838fdade483a8cc8fbdec51c212ba5324ec.
 
 Inkling 2 control vector
 ------------------------
 
-data/vectors/inkling2-control-vector.gguf (in the package, share/radiance/vectors/) is
-grenforcer's published refusal-direction vector for Kintsugi-Inkling-2-Mini
-(https://huggingface.co/grenforcer/Kintsugi-Inkling-2-Mini-control-vector, file
-refusal-inkling2-late.gguf, revision ec7e16f2), which upstream radiance ships from 2.3. What it
-does: when a deployment loads it and a request turns it on, it projects a measured refusal
-direction out of Inkling 2's residual stream at layers 6 to 23; it is off unless asked for.
-Upstream stored the directions unit-normalised and remapped to Inkling 2's physical layers;
-data/vectors/inkling2-control-vector.json is upstream's sidecar naming the layer range and scale.
+Brilliance does not bundle control vectors. Radiance looks up published vectors in
+https://huggingface.co/StillDeadcode/radiance-vectors and can use local files.
+For Inkling 2, the tests used a vector derived from grenforcer's published work for
+Kintsugi-Inkling-2-Mini (https://huggingface.co/grenforcer/Kintsugi-Inkling-2-Mini-control-vector,
+file refusal-inkling2-late.gguf, revision ec7e16f2). Upstream normalised the directions and
+mapped them to Inkling 2's physical layers. The vector is inactive by default.
 Licence: upstream's build notes say no licence is stated at the source. The source repository
 carries no licence file; its model card's metadata declares Apache-2.0, as does the model the
 directions were measured on, CaryPalmer/Kintsugi-Inkling-2-Mini (a derivative of Thinking

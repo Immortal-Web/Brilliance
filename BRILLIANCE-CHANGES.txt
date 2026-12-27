@@ -4,10 +4,10 @@ Brilliance is a fork of Radiance (https://codeberg.org/StillDeadcode/radiance), 
 Apache License 2.0 (LICENSE; NOTICE credits Radiance's authors). This tree is upstream's
 commit fdf733d9307ee462d1ac270973b7b7c18fde8609 plus the Windows port.
 As section 4(b) of the licence asks, this file states which of upstream's files Brilliance
-has changed: the 801 listed under "Modified" carry changes made for Brilliance. Files under
+has changed: the 802 listed under "Modified" carry changes made for Brilliance. Files under
 "Added" are Brilliance's own. Every other file is upstream's, unchanged.
 
-Modified (801)
+Modified (802)
 
   .gitignore
   CMakeLists.txt
@@ -183,6 +183,7 @@ Modified (801)
   core/runtime/rank_barrier.cpp
   core/runtime/rank_barrier.h
   core/runtime/rowprefetch.cpp
+  core/runtime/rowprefetch.h
   core/runtime/tierexec.cpp
   core/runtime/tierexec.h
   core/runtime/wtab.hip
@@ -811,7 +812,7 @@ Modified (801)
   vendor/llama/common/json-schema-to-grammar.cpp
   vendor/llama/src/unicode.cpp
 
-Added (1622)
+Added (1628)
 
   .gitattributes
   .github/ISSUE_TEMPLATE/bug_report.yml
@@ -941,6 +942,7 @@ Added (1622)
   libr4d/r4d_ar4_weights.h
   libr4d/r4d_ar_diagnostics.h
   libr4d/r4d_ar_init_inject.h
+  libr4d/r4d_ar_pcn_host.h
   libr4d/r4d_ar_rv.h
   libr4d/r4d_ar_wide_coded.h
   libr4d/r4d_ar_wide_host.h
@@ -2040,6 +2042,8 @@ Added (1622)
   win/profiles/deepseek41-2card.yaml
   win/profiles/deepseek41-4card-bakon3.yaml
   win/profiles/deepseek41-4card-heat36.yaml
+  win/profiles/deepseek41-4card-pearcenator-v2-equal.yaml
+  win/profiles/deepseek41-4card-pearcenator-v2-uneven.yaml
   win/profiles/deepseek41-4card-pearcenator-v2.yaml
   win/profiles/deepseek41-4card-pearcenator.yaml
   win/profiles/deepseek41-4card-pool36.yaml
@@ -2251,6 +2255,7 @@ Added (1622)
   win/tests/dashboard_races_extras.mjs
   win/tests/dashboard_races_test.py
   win/tests/dashboard_repo_alias_test.py
+  win/tests/dashboard_swa_kv_bf16_test.py
   win/tests/dashboard_test.py
   win/tests/data/plan-report-b5cb-dense.json
   win/tests/data/plan-report-b5cb-routed.json
@@ -2318,6 +2323,8 @@ Added (1622)
   win/tests/load_reservation_test.cpp
   win/tests/msvc_toolset_test.ps1
   win/tests/package_inventory_test.cmake
+  win/tests/pair_probe.cpp
+  win/tests/pair_probe_kernel.hip
   win/tests/pin_limit_test.cpp
   win/tests/pipe_proxy_test.py
   win/tests/plan_only_cli_test.cmake

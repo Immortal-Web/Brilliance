@@ -261,8 +261,8 @@ class Benchmarks:
         quick = body.get("quick", True)
         if not isinstance(phases, list) or not phases or any(item not in PHASES for item in phases) or type(quick) is not bool:
             raise ValueError("Choose at least one BetterBench phase.")
-        launch = {key: body[key] for key in ("profile", "model_path", "buses", "context", "parallel", "drafting", "plugin")
-                  if key in body}
+        launch = {key: body[key] for key in ("profile", "model_path", "buses", "context", "parallel", "drafting",
+                                             "plugin", "swa_kv") if key in body}
         name, profile, source, info, buses, *_rest = self.app.launch_options(launch)
         entry = info["entries"][0]
         if entry.get("capability"):

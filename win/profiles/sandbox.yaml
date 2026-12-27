@@ -20,7 +20,7 @@
 # card-headroom-mib, ...). The fleet uses the smallest placement headroom and the longest
 # load timeout set by the shipped profiles.
 #
-# Loopback only and no key: Start and Stop answer a browser on this machine only.
+# Inference is keyless on loopback. Start and Stop require an API key or operator key.
 server:
   host: 127.0.0.1
   port: 8000
@@ -447,7 +447,7 @@ models:
     kv-cache-dtype: bf16
     num-speculative-tokens: 0
     ngram-placement: disk
-    deterministic: true
+    deterministic: false
     override-add-bos: true
     temp: 1.0
     top-p: 0.95
@@ -540,7 +540,7 @@ models:
     num-speculative-tokens: 0
     ngram-placement: disk
     mm-max-patches: 0
-    deterministic: true
+    deterministic: false
     expert-profile: hy4-expert-profile.json
   hy4-2card-m300:              # profiles/hy4-2card-m300.yaml (its model: hy4-flash), 2 cards
     model: D:/models/hf/keptn/hy4-flash-exl3/hy4-flash-exl3-v3-m300.rad
@@ -568,7 +568,7 @@ models:
     ngram-warm: true
     vision-tower-placement: ram
     mm-max-patches: 4096
-    deterministic: true
+    deterministic: false
   hy4-2card-m300-batch2048:              # profiles/hy4-2card-m300-batch2048.yaml (its model: hy4-flash), 2 cards
     model: D:/models/hf/keptn/hy4-flash-exl3/hy4-flash-exl3-v3-m300.rad
     tp: 2
@@ -595,7 +595,7 @@ models:
     ngram-warm: true
     vision-tower-placement: ram
     mm-max-patches: 4096
-    deterministic: true
+    deterministic: false
   hy4-2card-m300-batch2048-legacy:              # profiles/hy4-2card-m300-batch2048-legacy.yaml (its model: hy4-flash), 2 cards
     model: D:/models/hf/keptn/hy4-flash-exl3/hy4-flash-exl3-v3-m300.rad
     tp: 2
@@ -619,7 +619,7 @@ models:
     draft-suffix: on
     ngram-placement: disk
     mm-max-patches: 0
-    deterministic: true
+    deterministic: false
   hy4-2card-m300-batch2048-verify3:              # profiles/hy4-2card-m300-batch2048-verify3.yaml (its model: hy4-flash), 2 cards
     model: D:/models/hf/keptn/hy4-flash-exl3/hy4-flash-exl3-v3-m300.rad
     tp: 2
@@ -646,7 +646,7 @@ models:
     ngram-warm: true
     vision-tower-placement: ram
     mm-max-patches: 4096
-    deterministic: true
+    deterministic: false
   hy4-2card-m300-verify3:              # profiles/hy4-2card-m300-verify3.yaml (its model: hy4-flash), 2 cards
     model: D:/models/hf/keptn/hy4-flash-exl3/hy4-flash-exl3-v3-m300.rad
     tp: 2
@@ -673,7 +673,7 @@ models:
     ngram-warm: true
     vision-tower-placement: ram
     mm-max-patches: 4096
-    deterministic: true
+    deterministic: false
   hy41-ktq-2card:              # profiles/hy41-ktq-2card.yaml (its model: hy41-flash-ktq), 2 cards
     model: D:/models/hf/Dyluhn/Hy4.1-flash-KTQ-3.5bpw-radiance/hy41-flash-ktq-m350.rad
     tp: 2
@@ -751,7 +751,7 @@ models:
     temp: 1.0
     top-p: 0.95
     chat-template-kwargs: {"enable_thinking":false}
-    deterministic: true
+    deterministic: false
     # memory: from the profile
     gpu-headroom-mib: 1536
   ling-sante-w4a8-2card-depth2:              # profiles/ling-sante-w4a8-2card-depth2.yaml (its model: ling-3.0-flash-sante), 2 cards
@@ -771,7 +771,7 @@ models:
     temp: 1.0
     top-p: 0.95
     chat-template-kwargs: {"enable_thinking":false}
-    deterministic: true
+    deterministic: false
     # memory: from the profile
     gpu-headroom-mib: 1536
   muse-glimmer-1.5-30b-2card:              # profiles/muse-glimmer-1.5-30b-2card.yaml (its model: muse-glimmer-1.5), 2 cards

@@ -120,6 +120,19 @@ class LicenceChecksTest(unittest.TestCase):
                 self.assertEqual({k: v["verdict"] for k, v in results.items()},
                                  {"profile-scope": "pass", "runtime-licences": "pass"}, results)
 
+    def test_repository_profile_terms_and_notices(self):
+        # Exercise the release gates on real inputs too, before staging a ZIP.
+        root = TOOLS.parents[1]
+        paths = {SCOPE, TERMS, SUPPORT, "win/cmake/RadWindows.cmake",
+                 "win/package.ps1", "win/app/stage-betterbench.ps1"}
+        for folder in ("win/licenses", "win/model-licenses", "win/profiles"):
+            paths.update(p.relative_to(root).as_posix() for p in (root / folder).iterdir() if p.is_file())
+        ctx = SimpleNamespace(zip="", source=str(root), source_names=lambda: paths,
+                              source_read=lambda path: (root / path).read_bytes())
+        results = {name: result for name, _, result in run_checks(TOOLS / "gate_checks", ctx, pre_snapshot=True)}
+        for name in ("profile-scope", "runtime-licences"):
+            self.assertEqual(results[name]["verdict"], "pass", results[name])
+
     def test_quant_subfolder_keeps_the_repo_owner(self):
         for path in (SCOPE, PROFILE):
             self.source[path] = self.source[path].replace(b"owner/tiny/tiny.rad", b"owner/tiny/v1-next/tiny.rad")

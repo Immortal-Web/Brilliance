@@ -4391,6 +4391,7 @@ static void test_replay_stability_across_model_unload(void) {
         RadParam pr[] = {
             RAD_INT("M", M), RAD_INT("R", R), RAD_INT("N", N), RAD_INT("K", K),
             RAD_STR("rate", "2"), RAD_STR("codebook", "mad"), RAD_INT("vocab_off", 0), RAD_INT("chain", 1),
+            RAD_INT("own_off", 32), RAD_INT("own_n", N - 32),
         };
         RadArgs arr;
         memset(&arr, 0, sizeof arr);
@@ -4411,6 +4412,12 @@ static void test_replay_stability_across_model_unload(void) {
         check(rc1 == RAD_OK && rc2 == RAD_OK && n_rr == 1 && pad_zero &&
               memcmp(&rr_b, &last_rr, sizeof rr_b) == 0,
               "X: ktqi_rerank KtqiRerankCall stays bit-identical with zeroed trailing padding");
+        check(last_rr.own_off == 0 && last_rr.own_n == N, "unclipped rerank owns its whole shard");
+        arr.n_p = 9;
+        check(rrr->launch(&arr, NULL) == RAD_E_SHAPE, "reject an owned interval past stored rows");
+        arr.n_p = 10;
+        check(rrr->launch(&arr, NULL) == RAD_OK && last_rr.own_off == 32 && last_rr.own_n == N - 32,
+              "rerank keeps the logical interval separate from the padded shape");
     }
 
     if (h_mode) setenv("KTQI_MOE_MODE", sv_mode, 1); else unsetenv("KTQI_MOE_MODE");

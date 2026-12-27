@@ -195,6 +195,17 @@ function profileByName(name) {
   return native && name === native.profile ? native : state.catalog?.profiles.find((x) => x.profile === name);
 }
 const selected = () => profileByName(state.profile);
+function swaKvEligible(item = visibleSelection()) {
+  if (state.discover) return false;
+  const plugin = item?.entries?.[0]?.swa_kv_plugin;
+  return plugin === "museglimmer" || plugin === "museglimmer_ktq";
+}
+function syncSwaKv(item) {
+  const eligible = swaKvEligible(item);
+  $("swa-kv-option").hidden = !eligible;
+  $("swa-kv-help").hidden = !eligible;
+  if (!eligible) $("swa-kv").checked = false;
+}
 function visibleSelection() {
   const item = selected();
   if (!item) return null;
@@ -282,6 +293,7 @@ function setProfile(name) {
   $("context").value = saved?.context ?? "";
   $("parallel").value = saved?.parallel ?? "";
   $("drafting").value = saved?.drafting === "off" ? "off" : "default";
+  $("swa-kv").checked = saved?.swa_kv === true;
   collapseEditors();
   $("engine-port").value = "";
   $("api-mode").checked = false;
@@ -297,6 +309,7 @@ function chooseCatalogProfile(name) {
     state.discover = null;
     state.localChoice = "";
     localFile.value = "";
+    $("swa-kv").checked = state.catalog?.load_settings?.[state.profile]?.swa_kv === true;
     validateLocalFile();
   }
 }
@@ -307,7 +320,8 @@ function rememberLoadSettings(options) {
     .map((bus) => String(/^0x/i.test(bus) ? parseInt(bus, 16) : Number(bus))).join(",");
   state.catalog.load_settings = { ...state.catalog.load_settings, [options.profile]: {
     buses, context: options.context, parallel: options.parallel,
-    drafting: options.discover ? "default" : options.drafting } };
+    drafting: options.discover ? "default" : options.drafting,
+    ...(options.swa_kv && !options.discover ? { swa_kv: true } : {}) } };
 }
 
 // Several profiles can share a title (a family on two card counts); then the card count tells them apart.
@@ -503,10 +517,12 @@ function activeSettings(status) {
     buses: active.requested_buses?.join(",") ?? saved?.buses ?? "",
     context: saved?.context ?? null,
     parallel: saved?.parallel ?? null,
-    drafting: saved?.drafting || "default", engine_port: active.port, api: Boolean(status.client_api)
+    drafting: saved?.drafting || "default", engine_port: active.port, api: Boolean(status.client_api),
+    swa_kv: saved?.swa_kv === true
   };
-  return { ...settings, api_auth: settings.custom_key && acceptedReference?.generation === status.generation ?
-    acceptedReference.value : "" };
+  return { ...settings, swa_kv: settings.swa_kv === true,
+    api_auth: settings.custom_key && acceptedReference?.generation === status.generation ?
+      acceptedReference.value : "" };
 }
 
 function applySettings(settings = {}) {
@@ -515,6 +531,7 @@ function applySettings(settings = {}) {
   $("parallel").value = settings.parallel ?? "";
   $("engine-port").value = settings.engine_port ?? "";
   $("drafting").value = settings.drafting || "default";
+  $("swa-kv").checked = settings.swa_kv === true;
   $("api-mode").checked = Boolean(settings.api);
   $("api-auth").value = settings.api_auth || "";
   $("api-auth-fields").hidden = !settings.api;
@@ -535,6 +552,7 @@ function changedSettings(before, next, defaults) {
   compare("Drafting", before.drafting, next.drafting);
   compare("Port", before.engine_port, next.engine_port ?? before.engine_port);
   compare("API", before.api ? "on" : "off", next.api ? "on" : "off");
+  compare("BF16 sliding-window KV", before.swa_kv ? "on" : "off", next.swa_kv ? "on" : "off");
   if (before.api && next.api && (before.api_auth !== next.api_auth || (before.custom_key && !next.api_auth))) {
     changes.push("API key reference changed");
   }
@@ -569,6 +587,7 @@ function updateButtons() {
   const isRunning = Boolean(item && running && !state.discover && running.profile === item.profile &&
     target && target === verifiedFile && running.model_path && pathKey(resolvedFile) === pathKey(running.model_path) &&
     !needsPatch() && requestedPatch && running.plugin === requestedPatch);
+  syncSwaKv(item);
   const options = launchOptions();
   const stopping = status?.stage === "stopping";
   const before = isRunning && !stopping && activeSettings(status);
@@ -580,11 +599,12 @@ function updateButtons() {
   if ($("changes").textContent !== difference) $("changes").textContent = difference;
   $("discard-settings").hidden = !reload || Boolean(before.custom_key && !before.api_auth);
   $("reset-preset").hidden = stopping || reload || !item || state.discover || !(options.buses || options.context ||
-    options.parallel || options.engine_port || options.api || options.drafting === "off" || options.plugin);
+    options.parallel || options.engine_port || options.api || options.drafting === "off" || options.swa_kv || options.plugin);
   const context = options.context || Number(item?.entries[0].defaults["max-model-len"]);
   $("context-summary").textContent = context ? `${context.toLocaleString()} tokens${options.context ? " · custom" : ""}` : "Automatic";
   $("advanced-summary").textContent = [options.parallel && countOf(options.parallel, "parallel request"),
-    options.drafting === "off" && "Drafting off", options.engine_port && `Port ${options.engine_port}`,
+    options.drafting === "off" && "Drafting off", options.swa_kv && "SWA BF16",
+    options.engine_port && `Port ${options.engine_port}`,
     options.api && "API on"].filter(Boolean).join(" · ") || "Defaults";
   const local = manual ? manual === verifiedFile : Boolean(item?.entries[0].detected);
   const community = Boolean(item && state.discover);
@@ -1646,6 +1666,7 @@ function launchOptions() {
     parallel: $("parallel").value === "" ? null : $("parallel").valueAsNumber,
     engine_port: $("engine-port").value === "" ? null : $("engine-port").valueAsNumber,
     drafting: state.discover ? "off" : $("drafting").value,
+    ...(swaKvEligible() && $("swa-kv").checked ? { swa_kv: true } : {}),
     api: $("api-mode").checked,
     api_auth: $("api-mode").checked ? $("api-auth").value.trim() : "",
     ...(state.discover ? { discover: { repo: state.discover.repo, file: state.discover.file } } : {}),
@@ -1653,8 +1674,9 @@ function launchOptions() {
 }
 
 // The launch options the memory estimate reads. Its cache key and its request both use this.
-const estimateInputs = ({ profile, model_path, buses, context, parallel, drafting, plugin }) =>
-  ({ profile, model_path, buses, context, parallel, drafting, ...(plugin ? { plugin } : {}) });
+const estimateInputs = ({ profile, model_path, buses, context, parallel, drafting, plugin, swa_kv }) =>
+  ({ profile, model_path, buses, context, parallel, drafting, ...(plugin ? { plugin } : {}),
+     ...(swa_kv ? { swa_kv: true } : {}) });
 
 const pathKey = (path) => path.replaceAll("/", "\\").toLowerCase();
 

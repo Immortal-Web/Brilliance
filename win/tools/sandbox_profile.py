@@ -6,7 +6,7 @@
 
 The Sandbox tab of the dashboard (upstream's docs/GUIDE.md through 2.4.0, section 6.1) picks a model from a list and loads it
 with POST /admin/models/NAME/load. The page is served by the running radiance process, so it cannot
-restart radiance on another profile; instead one process serves a fleet with one entry per shipped
+restart radiance on another profile; instead one process serves a fleet with one entry per compatible
 profile, named after it, with that profile's model keys and startup warm-up off. A request or
 Sandbox Start can load an entry. Models can stay resident together when they fit. Start holds
 the selected model until Stop. This file is derived from the single-model profiles.
@@ -76,7 +76,7 @@ HEADER = """\
 # card-headroom-mib, ...). The fleet uses the smallest placement headroom and the longest
 # load timeout set by the shipped profiles.
 #
-# Loopback only and no key: Start and Stop answer a browser on this machine only.
+# Inference is keyless on loopback. Start and Stop require an API key or operator key.
 """
 
 

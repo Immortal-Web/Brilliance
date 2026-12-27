@@ -198,26 +198,29 @@ int Scheduler::init(Program& prog, const Config& cfg, IKVManager* kv, IPrefixCac
     else RAD_TRY(chunk_geometry_resolve(prog, cfg, &geo_));
     if (!prefill_span_enabled(cfg)) cfg_.prefill_span = 1;
 
-    /* A verify of more rows than an anchor-form state keeps replay records for is not served:
-     * the recurrent kernel leaves such a sequence's state and output unwritten. Every chain draft
-     * is cut to fit (the step's window, below), and the cut is said once here. */
+    // One replay record per verified row, including the bonus token. The GPU
+    // GDP kernel and both CPU kernels store g, then (k, v, beta) per step.
     verify_rows_ = RAD_SCHED_MAX_SPEC + 1;
     for (const OpInfo& o : prog.ops) {
-        if (o.op.rfind("gdn_", 0) != 0) continue;
+        const bool gdp = o.op == "gdp_update";
+        if (!gdp && o.op.rfind("gdn_", 0) != 0) continue;
         const char* form = o.base.get_s("state_form");
-        long long hk = 0, hv = 0;
+        long long hk = 0, hv = 0, hh = 0;
         if (!form || std::strcmp(form, "anchor") != 0 || !o.base.get_i("head_k", &hk) ||
             !o.base.get_i("head_v", &hv))
             continue;
-        const int64_t tmax = rad_gdn_anchor_tmax(hk, hv);
+        if (gdp && (!o.base.get_i("householder", &hh) || hh <= 0 || hh > INT32_MAX ||
+                    hk <= 0 || hk > INT32_MAX || hv <= 0 || hv > INT32_MAX))
+            return RAD_E_SHAPE;
+        const int64_t tmax = gdp ? hv * hk / (1 + hh * (hk + hv + 1)) : rad_gdn_anchor_tmax(hk, hv);
+        if (gdp && !tmax) return RAD_E_SHAPE;
         if (tmax > 0 && tmax < verify_rows_) verify_rows_ = (int)tmax;
     }
     const int req_spec = std::max(cfg_.n_spec, cfg_.draft_suffix ? cfg_.draft_suffix_max : 0);
     if (req_spec + 1 > verify_rows_)
-        RAD_WARN("speculation: a gated-delta-net state keeps replay records for %d verified row(s) "
-                 "a sequence (abi/rad_gdn_anchor.h), so a step verifies at most %d draft(s); the "
-                 "window of %d (--num-speculative-tokens, --draft-suffix-max) is cut to that",
-                 verify_rows_, verify_rows_ - 1, req_spec);
+        RAD_WARN("speculation: an anchor state holds %d verified rows per sequence. "
+                 "Limiting the requested window of %d to %d drafts.",
+                 verify_rows_, req_spec, verify_rows_ - 1);
 
     kvgeom_ = KVGeom::of(prog.kv_groups);
     for (size_t i = 0; i < kvgeom_.g.size(); ++i) {
@@ -250,6 +253,7 @@ int Scheduler::init(Program& prog, const Config& cfg, IKVManager* kv, IPrefixCac
          * `paged` flag, which is also true for an empty placeholder group and would pin this
          * predicate true. */
         size_t n_paged = 0, n_snap = 0;
+        ckpt_draft_win_ = false;
         for (size_t i = 0; i < kvgeom_.g.size(); ++i) {
             if (kv->block_tokens((int32_t)i) <= 0) continue;
             ++n_paged;
@@ -257,8 +261,10 @@ int Scheduler::init(Program& prog, const Config& cfg, IKVManager* kv, IPrefixCac
             /* Snapshots are taken only on a checkpoint grid (ChunkGeometry::checkpoints()), the
              * window's alone or beside linear state; without one no window rides in a slot. */
             if (cfg.prefix_cache && geo_.checkpoints() && kv->window_snapshot((int32_t)i) &&
-                std::find(cg.begin(), cg.end(), (int32_t)i) == cg.end())
+                std::find(cg.begin(), cg.end(), (int32_t)i) == cg.end()) {
                 ++n_snap;
+                if (geo_.window_ckpt && prog.kv_groups[i].drafter) ckpt_draft_win_ = true;
+            }
         }
         hit_holes_draft_ = pc->cached_groups().size() + n_snap < n_paged;
         RAD_INFO("draft floor: %zu paged group(s), %zu prefix-cached, %zu in the window snapshot "
@@ -979,10 +985,11 @@ int Scheduler::set_draft(uint64_t id, const int32_t* tokens, int n, const int32_
     if (parents)
         for (int i = 0; i < n && i < RAD_SCHED_MAX_SPEC; ++i) s.draft_par[i] = parents[i];
     s.req->draft_parent = parents ? s.draft_par : nullptr;
+    if (!parents) n = std::min(n, verify_rows_ - 1);
 
     /* The step issued ahead already verifies these: it was planned with the drafter's count and
      * the card has the tokens. The host copy is what its commit emits accepted tokens from, so it
-     * must match that count, unclamped. Under the adaptive window the rounds ran for the deepest
+     * must match the same replay bound used by expect_draft(). Under the adaptive window the rounds ran for the deepest
      * sequence and expect_draft() cut this one's count to its window, so a longer proposal is cut
      * to the planned count (the window may have moved at the commit since). */
     if (next_open_ && s.entry_next >= 0) {
@@ -4855,6 +4862,7 @@ void Scheduler::expect_draft(uint64_t id, int n) {
         const int cap = draft_cap(s);
         if (n > cap) n = cap;
     }
+    if (!tree_) n = std::min(n, verify_rows_ - 1);
     s.draft_next = n > 0 ? n : 0;
 }
 
@@ -5735,6 +5743,8 @@ int Scheduler::commit(StepResult& res) {
                 const int32_t d = path ? path[j] - 1 : j;
                 emit(d >= 0 && d < e.n_spec ? s.draft[d] : s.draft[j], j);
             }
+            /* An end token past the budget never reached the client: that reply was cut. */
+            if (room <= 0) eos = false;
             if (res.token) emit(res.token[i], a);
             /* When max_tokens / ctx_limit_ truncates a speculative verify step (a > room), clamp
              * n_computed to the actually stored tokens so close_request()->publish_prefix() does
@@ -5902,6 +5912,9 @@ int Scheduler::commit(StepResult& res) {
                     }
                 }
             }
+        } else if (eos) {
+            /* Before the limits: a reply whose end token is the last one they allow is complete. */
+            close_request(s, ReqState::Finished, "stop", carried);
         } else if (r.max_tokens > 0 && (int64_t)r.output.size() >= r.max_tokens) {
             r.output.resize((size_t)r.max_tokens);
             close_request(s, ReqState::Finished, "length", carried);
@@ -5909,8 +5922,6 @@ int Scheduler::commit(StepResult& res) {
             /* The context is full: the same finish as max_tokens, since the generation ran out
              * of room. */
             close_request(s, ReqState::Finished, "length", carried);
-        } else if (eos) {
-            close_request(s, ReqState::Finished, "stop", carried);
         }
         /* -v: a request ended with a step issued ahead behind it, which ends_every_request did not
          * predict. */
@@ -6771,9 +6782,12 @@ const RadBatch* Scheduler::block_context(int step, BatchBuilder::BuildFault* fau
     if (fault) *fault = BatchBuilder::BuildFault{};
     if (block_.empty() || block_skip_) return nullptr;
 
-    /* On long multi-chunk prefills without --checkpoint-draft-window, any mid-prompt chunk whose
-     * end lies more than (window + 64) tokens before the prompt's end will have 100% of its
-     * drafter KV pages recycled by trim_window before the sequence ever drafts. */
+    /* On long multi-chunk prefills without --checkpoint-draft-window, a mid-prompt chunk whose end
+     * lies more than (window + 64) tokens before the next position the drafter's window is read at
+     * will have 100% of its drafter KV pages recycled by trim_window before anything reads them.
+     * That position is the prompt's end or, where the drafter's window rides in the checkpoint
+     * slots anyway (ckpt_draft_win_), the next checkpoint: its snapshot copies the window behind
+     * it, and one saved with no context pass is not committed. */
     if (!cfg_.checkpoint_draft_window && block_win_ > 0) {
         bool all_evicted = true;
         for (const BlockSeq& d : block_) {
@@ -6781,8 +6795,17 @@ const RadBatch* Scheduler::block_context(int step, BatchBuilder::BuildFault* fau
             const Request* rq = block_req(d);
             if (!rq || d.can_draft) { all_evicted = false; break; }
             const int64_t end_pos = (int64_t)d.ctx_len + d.n_tokens;
-            const int64_t rem = (int64_t)rq->prompt.size() - end_pos;
-            if (rem < (int64_t)block_win_ + 64) { all_evicted = false; break; }
+            int64_t read_at = (int64_t)rq->prompt.size();
+            if (ckpt_draft_win_) {
+                /* The next interval boundary, where every chunk stops, the prompt's tail and the
+                 * request's own checkpoint (plan_chunk). One inside this chunk counts too. */
+                if (geo_.window_periodic)
+                    read_at = std::min(read_at, align_up(end_pos, geo_.checkpoint_interval));
+                for (const int64_t at : { tail_checkpoint((int64_t)rq->prompt.size()),
+                                          rq->checkpoint_at / geo_.quantum * geo_.quantum })
+                    if (at > d.ctx_len) read_at = std::min(read_at, at);
+            }
+            if (read_at - end_pos < (int64_t)block_win_ + 64) { all_evicted = false; break; }
         }
         if (all_evicted) return nullptr;
     }

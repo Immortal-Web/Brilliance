@@ -227,13 +227,19 @@ class UserData:
                 return True
 
     LOAD_KEYS = {"buses": str, "context": (int, type(None)), "parallel": (int, type(None)), "drafting": str}
+    SWA_KV_KEY = "swa_kv"
 
     def load_settings(self):
-        """Each profile's last Advanced load settings and GPU buses, checked; damaged entries are dropped."""
+        """Each profile's last Advanced load settings and GPU buses, checked; damaged entries are dropped.
+        Old saved entries without `swa_kv` are accepted; the key is returned only when it is True.
+        """
         saved = self.read()["models"].get("settings")
         result = {}
         for profile, value in (saved.items() if isinstance(saved, dict) else ()):
-            if (isinstance(profile, str) and isinstance(value, dict) and value.keys() == self.LOAD_KEYS.keys()
+            if not isinstance(profile, str) or not isinstance(value, dict):
+                continue
+            keys = self.LOAD_KEYS.keys() | ({self.SWA_KV_KEY} if value.get(self.SWA_KV_KEY) is True else set())
+            if (value.keys() == keys
                     and all(type(value[k]) in (t if isinstance(t, tuple) else (t,)) for k, t in self.LOAD_KEYS.items())
                     and value["drafting"] in ("default", "off")):
                 result[profile] = value

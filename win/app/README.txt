@@ -13,7 +13,8 @@ Connect Open WebUI, OpenCode or your own client on this PC or the LAN. For Power
 
 Coming from LM Studio or llama.cpp? A .rad file is a Radiance container, not a GGUF. IQ4R and IQ8R are quant levels,
 like Q4 and Q8. A profile is a model preset plus its launch settings. TP2 or TP4 splits a model across 2 or 4 GPUs.
-The local API is OpenAI-compatible at /v1 with a bearer key.
+Desktop's local API uses a bearer key at /v1. Brilliance Server.cmd uses the profile's key policy.
+Shipped profiles default to keyless inference on loopback. Administration still requires credentials.
 
 Read docs\PREVIEW.md for the quick start and docs\DASHBOARD.md for the desktop guide.
 For local coding agents, read docs\AGENT-INSTRUCTIONS.md. For API commands, read docs\SERVER.md.

@@ -26,6 +26,15 @@ int r4d_ar_mailbox_counters(long long*, int) { return FIXTURE_ID; }
 int r4d_win_mailbox_ranges(long long*, int) { return FIXTURE_ID; }
 void r4d_win_capture_ranges(const long long*, const char* const*, int) {}
 int r4d_win_mailbox_dump(char*, int) { return FIXTURE_ID; }
+static long long g_engine_links_group = -12345;
+static int g_engine_links_n = -12345;
+int r4d_ar4_engine_links(long long group, int n, const int*, const int*, const double*) {
+    g_engine_links_group = group;
+    g_engine_links_n = n;
+    return FIXTURE_ID;
+}
+long long r4d_ar4_engine_links_last_group() { return g_engine_links_group; }
+int r4d_ar4_engine_links_last_n() { return g_engine_links_n; }
 #endif
 #endif
 }

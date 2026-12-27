@@ -42,6 +42,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "rad_spechub.h"
 
@@ -771,6 +773,118 @@ inline int draft_depth_of(const DraftDepthCfg& c, const double* s, int n) {
     }
     return r.depth < 1 ? 1 : r.depth;
 }
+
+/* ------------------------------------------------------------------ opt-in DSpark depth modes
+ *
+ * Two independent opt-ins on top of the adaptive rule, both for DeepSeek 1214 V2 DSpark only:
+ *
+ *  - draft_depth_ema_cut: the lock-free no-sync cut (BRILLIANCE_DS41_DEPTH_NOSYNC=1, from the
+ *    Apache Lab's RADIANCE_DS41_DEPTH_NOSYNC): a per-sequence EMA of the exact rule's cut, read
+ *    when the step is issued instead of waiting for the draft's probability readback. It never
+ *    commits an unverified draft; the readback still settles the step's acceptance agreement and
+ *    refreshes the EMA.
+ *
+ *  - DraftTrainedConf: the validated trained DSPKCONF head (BRILLIANCE_DS41_CONF=<path>), which
+ *    scores the persistent dspark_head_x rows with the previous token's term and takes the prefix
+ *    whose sigmoid-product stays at or above kStopProd. Mutually exclusive with no-sync.
+ *
+ * Both choices use only draft-side quantities (laws, hidden rows, predecessor tokens), never a
+ * target output, so any prefix is exact under the row-wise verify.
+ */
+inline int draft_depth_ema_cut(double ema, int lo, int hi) {
+    if (hi < 1) return 0;
+    if (lo < 1) lo = 1;
+    if (lo > hi) lo = hi;
+    if (!std::isfinite(ema)) return lo;
+    double r = std::round(ema);
+    if (r < (double)lo) r = (double)lo;
+    if (r > (double)hi) r = (double)hi;
+    return (int)r;
+}
+
+struct DraftTrainedConf {
+    static constexpr int      kDim        = 5120;
+    static constexpr int      kVocab      = 129280;
+    static constexpr int      kPos        = 5;
+    static constexpr double   kStopProd   = 0.35;
+    static constexpr uint64_t kExactBytes = 16ull + 4ull * (uint64_t)(kDim + kVocab);
+
+    std::vector<float> w_h;    /* [kDim], hidden-row weights */
+    std::vector<float> cm;     /* [kVocab], predecessor-token terms */
+    uint64_t           file_hash = 0;
+
+    static float bf16_to_f32(uint16_t h) {
+        const uint32_t u = (uint32_t)h << 16;
+        float f = 0.0f;
+        std::memcpy(&f, &u, sizeof f);
+        return f;
+    }
+
+    /* Exact-size, exact-shape, exact-magic, all-finite validation of the trained head's bytes.
+     * The caller reads the file with a Windows-safe UTF-8 path and hands us its exact bytes. */
+    bool load_bytes(const void* data, size_t size, std::string* why) {
+        w_h.clear();
+        cm.clear();
+        file_hash = 0;
+        auto fail = [&](const char* msg) {
+            if (why) *why = msg;
+            return false;
+        };
+        if (!data) return fail("no trained confidence data");
+        if (size != (size_t)kExactBytes)
+            return fail("wrong size: expected 537616 bytes for dim 5120 / vocab 129280");
+        const uint8_t* p = static_cast<const uint8_t*>(data);
+        static const uint8_t kMagic[8] = { 'D', 'S', 'P', 'K', 'C', 'O', 'N', 'F' };
+        if (std::memcmp(p, kMagic, 8) != 0) return fail("bad DSPKCONF magic");
+        auto u32 = [&](size_t off) -> uint32_t {
+            return (uint32_t)p[off] | ((uint32_t)p[off + 1] << 8) |
+                   ((uint32_t)p[off + 2] << 16) | ((uint32_t)p[off + 3] << 24);
+        };
+        const uint32_t dim = u32(8), vocab = u32(12);
+        if (dim != (uint32_t)kDim || vocab != (uint32_t)kVocab)
+            return fail("wrong head shape: expected [5120, 129280]");
+        w_h.resize((size_t)dim);
+        cm.resize((size_t)vocab);
+        std::memcpy(w_h.data(), p + 16, (size_t)dim * sizeof(float));
+        std::memcpy(cm.data(), p + 16 + (size_t)dim * sizeof(float),
+                    (size_t)vocab * sizeof(float));
+        for (float v : w_h) if (!std::isfinite(v)) return fail("non-finite hidden weight");
+        for (float v : cm)  if (!std::isfinite(v)) return fail("non-finite predecessor term");
+        uint64_t h = 0xcbf29ce484222325ull;
+        for (size_t i = 0; i < (size_t)kExactBytes; ++i) {
+            h ^= (uint64_t)p[i];
+            h *= 0x100000001b3ull;
+        }
+        file_hash = h;
+        return true;
+    }
+
+    /* z_j for a pre-norm BF16 hidden row and predecessor token S.tok[j]. */
+    float logit(const uint16_t* row, int32_t prev_tok) const {
+        if (!row || prev_tok < 0 || (size_t)prev_tok >= cm.size() ||
+            w_h.size() != (size_t)kDim) return NAN;
+        double s = (double)cm[(size_t)prev_tok];
+        for (int d = 0; d < kDim; ++d)
+            s += (double)bf16_to_f32(row[(size_t)d]) * (double)w_h[(size_t)d];
+        return (float)s;
+    }
+
+    /* Prefix 1..kPos while the product of sigmoid scores stays >= kStopProd. */
+    int choose(const float* z, int n) const {
+        if (!z || n <= 0) return 0;
+        const int lim = n < kPos ? n : kPos;
+        double prod = 1.0;
+        int k = 0;
+        for (int j = 0; j < lim; ++j) {
+            if (!std::isfinite(z[j])) break;
+            const double p = 1.0 / (1.0 + std::exp(-(double)z[j]));
+            prod *= p;
+            if (!std::isfinite(prod) || prod < kStopProd) break;
+            k = j + 1;
+        }
+        return k;
+    }
+};
 
 /* A coupled block drafter's verify cut for one row under --draft-depth-lawless
  * (Engine::issue_block_drafter): the block made `mx` drafts in one pass, and the row verifies the

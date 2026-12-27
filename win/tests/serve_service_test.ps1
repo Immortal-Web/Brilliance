@@ -355,6 +355,48 @@ try {
   $r = Serve @($profile, '-Uninstall', '-WhatIf', '-Env', 'GPU_X=1')
   Check ($r.Rc -ne 0 -and (Has $r.Out '-Env goes with a start or -Install')) '-Env with -Uninstall is refused'
 
+  # ---- `# brilliance-env: BRILLIANCE_DS41_CONF=adjacent` on the tuned V2 profiles
+  # The launcher resolves this exact profile marker to the verified dspark-conf.bin beside the
+  # effective single model and never sends 'adjacent' to radiance or a service. Missing or bad:
+  # warn, drop the setting (and mask any ambient value) so built-in confidence is used.
+  $confDir = Join-Path $tmp 'conf model'
+  New-Item -ItemType Directory $confDir | Out-Null
+  $confModel = Join-Path $confDir 'm.rad'
+  [IO.File]::WriteAllText($confModel, 'x')
+  $confProfile = Join-Path $tmp 'ds41 adjacent.yaml'
+  [IO.File]::WriteAllText($confProfile, "# brilliance-env: BRILLIANCE_DS41_CONF=adjacent`nserver:`n  host: 127.0.0.1`n  port: 18367`nmodels:`n  a:`n    model: $confModel`n")
+  $confEnv = @{ HIP_VISIBLE_DEVICES = $null; BRILLIANCE_HF_CACHE = $null }
+  $r = Serve @($confProfile, '-WhatIf', '-Exe', $Exe) $confEnv
+  Check ($r.Rc -eq 0 -and (Has $r.Out 'WARNING: BRILLIANCE_DS41_CONF') -and (Has $r.Out 'no dspark-conf.bin is beside the model') -and
+         (Has $r.Out 'built-in confidence is used') -and -not (Has $r.Out 'BRILLIANCE_DS41_CONF=')) "missing dspark-conf.bin: warns and drops the marker:`n$($r.Out)"
+  # -Install -WhatIf also masks an ambient BRILLIANCE_DS41_CONF from the caller's shell.
+  $ambient = @{ HIP_VISIBLE_DEVICES = $null; BRILLIANCE_HF_CACHE = $null; BRILLIANCE_DS41_CONF = 'shell-leftover' }
+  $r = Serve @($confProfile, '-Install', '-WhatIf', '-Exe', $Exe, '-Device', '2') $ambient
+  Check ($r.Rc -eq 0 -and (@(SvcEnvOf $r.Out | Where-Object { $_ -like 'BRILLIANCE_DS41_CONF=*' })).Count -eq 0) "missing file: nothing in the service environment:`n$($r.Out)"
+  # A wrong-size file is rejected before hashing; a right-size wrong-hash file is rejected too.
+  $confFile = Join-Path $confDir 'dspark-conf.bin'
+  [IO.File]::WriteAllText($confFile, 'bad')
+  $r = Serve @($confProfile, '-WhatIf', '-Exe', $Exe) $confEnv
+  Check ($r.Rc -eq 0 -and (Has $r.Out 'it is 3 bytes, not 537616') -and -not (Has $r.Out 'BRILLIANCE_DS41_CONF=')) "wrong-size dspark-conf.bin: warns and drops the marker:`n$($r.Out)"
+  # -Model changes the effective single model; the lookup follows it to that folder.
+  $altDir = Join-Path $tmp 'alt model'
+  New-Item -ItemType Directory $altDir | Out-Null
+  $altModel = Join-Path $altDir 'alt.rad'
+  [IO.File]::WriteAllText($altModel, 'x')
+  [IO.File]::WriteAllText((Join-Path $altDir 'dspark-conf.bin'), 'alt-bad')
+  $r = Serve @($confProfile, '-Model', $altModel, '-WhatIf', '-Exe', $Exe) $confEnv
+  Check ($r.Rc -eq 0 -and (Has $r.Out 'it is 7 bytes, not 537616')) "the lookup follows -Model to its folder:`n$($r.Out)"
+  [IO.File]::WriteAllBytes($confFile, (New-Object byte[] 537616))
+  $r = Serve @($confProfile, '-WhatIf', '-Exe', $Exe) $confEnv
+  Check ($r.Rc -eq 0 -and (Has $r.Out 'its SHA-256 does not match the verified head') -and -not (Has $r.Out 'BRILLIANCE_DS41_CONF=')) "wrong-hash dspark-conf.bin: warns and drops the marker:`n$($r.Out)"
+  # An explicit -Env path override stands (used verbatim, no hash check); -Env adjacent is refused.
+  $myConf = Join-Path $tmp 'my-conf.bin'
+  [IO.File]::WriteAllText($myConf, 'own')
+  $r = Serve @($confProfile, '-WhatIf', '-Exe', $Exe, '-Env', "BRILLIANCE_DS41_CONF=$myConf") $confEnv
+  Check ($r.Rc -eq 0 -and (Has $r.Out "BRILLIANCE_DS41_CONF=$myConf (from -Env)") -and -not (Has $r.Out 'WARNING: BRILLIANCE_DS41_CONF')) "-Env path overrides the marker:`n$($r.Out)"
+  $r = Serve @($confProfile, '-WhatIf', '-Exe', $Exe, '-Env', 'BRILLIANCE_DS41_CONF=adjacent') $confEnv
+  Check ($r.Rc -ne 0 -and (Has $r.Out 'give its full path with -Env')) "-Env adjacent is refused:`n$($r.Out)"
+
   # ---- service environment: case-insensitive dedup, Set-RunEnv precedence and masked variables
   $envFnDefs = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-ServiceEnvList' }, $false))
   Check ($envFnDefs.Count -eq 1) 'serve.ps1 has Get-ServiceEnvList'

@@ -27,4 +27,4 @@ models:
     temp: 1.0
     top-p: 0.95
     chat-template-kwargs: {"enable_thinking":false}
-    deterministic: true
+    deterministic: false

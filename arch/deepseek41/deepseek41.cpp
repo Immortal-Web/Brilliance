@@ -386,7 +386,7 @@ struct Layer {
  *                 the bias from outside the head's top `cand` (the walk's only approximation, acceptance
  *                 only); dspark-walk walks the whole vocabulary instead (below). */
 struct Dsp {
-    rad_buf oa_group = 0, head_bf16 = 0;
+    rad_buf oa_group = 0, head_bf16 = 0, head_q8 = 0, head_s8 = 0;
     rad_op head_cast = 0;
     bool on = false;
     int base = 0, n_stage = 0;            /* stages at absolute layers base .. base + n_stage - 1 */
@@ -436,6 +436,9 @@ struct IqrQOp {
      * ranks do not split its width evenly, Model::e_cols) is written here first, then copied. */
     rad_buf packed = 0;
     rad_op copy = 0;
+    /* A 64-row-sliced IQ8R output head: issue_head loops its three ops over slices instead of
+     * calling lin_issue once over the step. */
+    bool sliced = false;
 };
 
 /* The step's trims (Model::trim), neither of which changes a byte of the output: each layer's
@@ -519,7 +522,7 @@ struct Model {
     /* The encoder rows overwrite the token lookup before its reduction (MediaRows). */
     MediaRows mrows{};
     rad_op contract = 0, fnorm = 0, gather = 0, head_op = 0, embed_ar = 0;
-    rad_buf oa_group = 0, head_bf16 = 0;
+    rad_buf oa_group = 0, head_bf16 = 0, head_q8 = 0, head_s8 = 0;
     rad_op head_cast = 0;
     rad_op cn_fin = 0;   /* contract + fnorm fused (fused()), or 0 */
     rad_op pcn_fin = 0;  /* the last post_f + contract + fnorm fused, or 0 */
@@ -842,11 +845,53 @@ static void lin_issue(RadCtx* x, Model& m, rad_op h, int64_t rows, RadOperand a,
     RAD_ISSUE_N(x, h, rows, a, RAD_W(w), y);
 }
 
+/* The IQ8R output head's shard (32,320 columns at TP4) has no 128-column tiled kernel; the narrow
+ * gemm_iq8r kernel serves M <= 64. Lab declares the head at one slice and issues a step in slices. */
+static constexpr int64_t kHeadSliceRows = 64;
+
 /* A quantised head uses gemm_nt_q, whose output is BF16. The sampler and DSpark's
- * selector both consume FP32 logits at the local vocabulary width. */
+ * selector both consume FP32 logits at the local vocabulary width.
+ *
+ * At TP4 the IQ8R head shard is 32,320 columns: not a multiple of the tiled kernel's 128, so the
+ * only kernel serving it is gemm_iq8r_nt_m16 (M <= 64). A 16-slot step with a six-lane gate asks
+ * for 96 trunk rows and DSpark asks for 80, so declare the quantiser, GEMM and cast at one 64-row
+ * slice (HR) and issue a step in slices. The scratch planes are reused across slices; rad_op_reads
+ * on the cast keeps input + codes + scales alive through the final cast against the logits, so the
+ * arena packer cannot alias them with a logits buffer that overlaps a later slice's rows. */
 static rad_op logits_head(RadBuilder* b, Model& m, int64_t rows, rad_buf input, rad_buf output,
-                          const char* scratch, rad_buf& temp, rad_op& cast) {
+                          const char* scratch, rad_buf& temp, rad_buf& q8, rad_buf& s8, rad_op& cast) {
     const int64_t n = m.g.n_vocab, k = m.c.n_embd;
+    const auto wg = m.wgroup.find(m.head);
+    /* At M <= 64 linear() and its dense_pairs quantiser already resolve; only taller steps need
+     * the one-slice declaration and explicit slicing at issue time. */
+    if (m.wsc.count(m.head) && wg != m.wgroup.end() && wg->second == 256 &&
+        rows > kHeadSliceRows) {
+        const int64_t HR = kHeadSliceRows;
+        temp = decl_b(b, m.nm.f("%s", scratch), RAD_BF16, { HR, n });
+        q8 = decl_b(b, m.nm.f("%s_q8", scratch), RAD_I8, { HR, k });
+        s8 = decl_b(b, m.nm.f("%s_s8", scratch), RAD_F32, { HR, k / 256 });
+        if (!temp || !q8 || !s8) return 0;
+        const auto it = m.wdt.find(m.head);
+        const char* qdt = it != m.wdt.end() ? it->second : "i8a8h";
+        /* "had_quant_act_i8g" is the kernel name; at group 256 it resolves to the IQ8R row
+         * (r4d_rows.cpp's had_quant_act_iq8r), as in linear(). */
+        const char* qop = std::strcmp(qdt, "i8a8h") == 0 ? "had_quant_act_i8g" : "quant_act_i8g";
+        const rad_op quant = decl_quant_act(b, qop, HR, k, 256, input, q8, s8);
+        if (!quant) return 0;
+        std::vector<RadParam> ps = { RAD_RANGE("M", 1, HR), RAD_INT("N", n), RAD_INT("K", k),
+                                     RAD_INT("group", 256), RAD_STR("dtype", qdt) };
+        const auto wb = m.wrb.find(m.head);
+        if (wb != m.wrb.end() && wb->second > 1) ps.push_back(RAD_INT("w_rb", wb->second));
+        const rad_op gemm = op(b, "gemm_nt_q", ps, { m.head, m.wsc.at(m.head) },
+                               { q8, s8 }, { temp });
+        if (!gemm) return 0;
+        cast = cast_op(b, HR, n, "bf16", "f32", temp, output);
+        if (!cast) return 0;
+        const rad_buf keep[] = { input, q8, s8 };
+        rad_op_reads(b, cast, keep, 3);
+        m.qops[gemm] = IqrQOp{ quant, q8, s8, true, 0, 0, true };
+        return gemm;
+    }
     if (m.wsc.count(m.head)) {
         temp = decl_b(b, m.nm.f("%s", scratch), RAD_BF16, { rows, n });
         const rad_op gemm = linear(b, m, rows, m.head, n, k, input, temp);
@@ -865,10 +910,26 @@ static rad_op logits_head(RadBuilder* b, Model& m, int64_t rows, rad_buf input, 
               { m.head }, { input }, { output });
 }
 
-static void issue_head(RadCtx* x, Model& m, rad_op gemm, int64_t rows, rad_buf input, rad_buf output,
-                       rad_buf temp, rad_op cast) {
-    lin_issue(x, m, gemm, rows, brows(input, rows), m.head, brows(cast ? temp : output, rows));
-    if (cast) RAD_ISSUE_N(x, cast, rows, brows(temp, rows), brows(output, rows));
+static void issue_head(RadCtx* x, Model& m, rad_op gemm, int64_t rows, rad_buf input,
+                       rad_buf output, rad_buf temp, rad_op cast) {
+    if (!gemm) return;
+    const auto it = m.qops.find(gemm);
+    if (it == m.qops.end() || !it->second.sliced) {
+        lin_issue(x, m, gemm, rows, brows(input, rows), m.head,
+                  brows(cast ? temp : output, rows));
+        if (cast) RAD_ISSUE_N(x, cast, rows, brows(temp, rows), brows(output, rows));
+        return;
+    }
+    const auto& p = it->second;
+    const int64_t d = m.c.n_embd, v = m.g.n_vocab;
+    for (int64_t first = 0; first < rows; first += kHeadSliceRows) {
+        const int64_t part = std::min(kHeadSliceRows, rows - first);
+        const RadOperand aq = brows(p.codes, part), as = brows(p.scales, part), bf = brows(temp, part);
+        RAD_ISSUE_N(x, p.op, part, brow_slice(input, first, part, d), aq, as);
+        RAD_ISSUE_N(x, gemm, part, aq, as, RAD_W(m.head), RAD_W(m.wsc.at(m.head)),
+                    bf, RAD_NONE, RAD_NONE);
+        RAD_ISSUE_N(x, cast, part, bf, brow_slice(output, first, part, v));
+    }
 }
 
 /* gemm_nt_q reads pitched activation rows through its quantiser, but its output
@@ -1045,8 +1106,18 @@ static rad_op post_collapse_norm(RadBuilder* b, const Model& m, int64_t rows, ra
 /* Row cap of libr4d's ar_mhc_post_collapse_rmsnorm. Declaration and the row the MoE block hands
  * off share this bound, so a prefill wider than it keeps the separate all-reduce. */
 static constexpr int64_t kArPcnMaxRows = 32;
-/* Brilliance: gemm_nt_q_multi's row cap (libr4d gemm_i8a8_multi_m16). */
+/* Brilliance: gemm_nt_q_multi's row cap (libr4d gemm_i8a8_multi_m16). Lab's TP4 1214 V2 fused
+ * path serves M <= 64; the Windows port keeps its validated 16-row cap unless
+ * RADIANCE_DS41_MULTI64=1 opts into the wider fused kernels. */
 static constexpr int64_t kMultiRows = 16;
+static inline int64_t ds41_multi_rows() {
+    static const bool on = [] {
+        const char* v = std::getenv("RADIANCE_DS41_MULTI64");
+        return v && !std::strcmp(v, "1");
+    }();
+    return on ? 64 : kMultiRows;
+}
+
 static int64_t ar_pcn_rows(const Model& m) {
     return m.ar_pcn4 ? 96 : kArPcnMaxRows;
 }
@@ -2083,7 +2154,7 @@ static int layer(RadBuilder* b, Model& m, Layer& L, int l) {
                        (nn % 16) == 0 && (kk % RAD_SCALE_GROUP) == 0 &&
                        weight_enc(b, wn, &enc) && rotated_plain_i8_enc(enc);
             };
-            const int64_t m_hi = std::min<int64_t>(T, kMultiRows);
+            const int64_t m_hi = std::min<int64_t>(T, ds41_multi_rows());
             if (m_hi >= 1 &&
                 plain_i8h(nm.f("blk.%d.attn_q_a.weight", l), L.wq_a, c.q_lora, D) &&
                 plain_i8h(nm.f("blk.%d.attn_kv.weight", l), L.wkv, hd, D)) {
@@ -2440,7 +2511,7 @@ static int dsp_stage_ops(RadBuilder* b, Model& m, Layer& L, int st_idx) {
         L.kv_g = linear(b, m, Q, L.wkv, hd, D, d.xn, d.kv_);
         if (m.qkv_multi && rad_op_declared(b, "gemm_nt_q_multi")) {
             RadEncoding eq{}, ek{};
-            const int64_t m_hi = std::min<int64_t>(Q, kMultiRows);
+            const int64_t m_hi = std::min<int64_t>(Q, ds41_multi_rows());
             if (m_hi >= 1 && m.wsc.count(L.wq_a) && m.wsc.count(L.wkv) &&
                 m.wgroup.at(L.wq_a) == RAD_SCALE_GROUP && m.wgroup.at(L.wkv) == RAD_SCALE_GROUP &&
                 m.qops.count(L.q_a) && m.qops.count(L.kv_g) &&
@@ -2564,7 +2635,10 @@ static int dsp_declare(RadBuilder* b, Model& m, const RadBuildCtx* ctx) {
     d.cn = bf("dspark_main_normed", { T, D });
     d.ckv = bf("dspark_ctx_kv", { T, hd });
     d.ckvn = bf("dspark_ctx_kv_normed", { T, hd });
-    d.x = bf("dspark_collapsed", { Q, D });
+    const char* conf_env = std::getenv("BRILLIANCE_DS41_CONF");
+    d.x = conf_env && *conf_env
+              ? decl_b(b, nm.f("dspark_head_x"), RAD_BF16, { Q, D }, RAD_BUF_PERSIST)
+              : bf("dspark_collapsed", { Q, D });
     d.xn = bf("dspark_normed", { Q, D });
     d.h0 = bf("dspark_streams", { Q, c.hc * D });
     d.h1 = bf("dspark_streams_next", { Q, c.hc * D });
@@ -2741,7 +2815,8 @@ static int dsp_declare(RadBuilder* b, Model& m, const RadBuildCtx* ctx) {
     }
     d.gather = op(b, "gather_rows", { RAD_RANGE("M", 1, Q), RAD_INT("n", D), RAD_STR("dtype", "bf16") }, {},
                   { d.fin }, { d.rows });
-    d.head = logits_head(b, m, Q, d.rows, d.logits, "dspark_head_bf16", d.head_bf16, d.head_cast);
+    d.head = logits_head(b, m, Q, d.rows, d.logits, "dspark_head_bf16",
+                         d.head_bf16, d.head_q8, d.head_s8, d.head_cast);
     /* The candidates: this rank's top-R of its vocabulary shard, merged to the global top-R across
      * ranks (ties to the lower id, as an unsharded top-R). */
     if (g.world > 1) {
@@ -3136,7 +3211,8 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     m.gather = op(b, "gather_rows",
                   { RAD_RANGE("M", 1, g.max_logit_rows), RAD_INT("n", D), RAD_STR("dtype", "bf16") },
                   {}, { m.final_hidden }, { m.logit_input });
-    m.head_op = logits_head(b, m, g.max_logit_rows, m.logit_input, m.logits, "head_bf16", m.head_bf16, m.head_cast);
+    m.head_op = logits_head(b, m, g.max_logit_rows, m.logit_input, m.logits, "head_bf16",
+                            m.head_bf16, m.head_q8, m.head_s8, m.head_cast);
     if (!m.head_op) return RAD_E_INVAL;
     /* The drafter after everything the trunk step issues (llama_fp8's rule: declaration order is
      * liveness, and its passes run behind the step). */
@@ -3256,7 +3332,7 @@ static void dsp_query(RadCtx* x, Model& m, const RadBatch* batch) {
             RAD_ISSUE_N(x, L.attn_fill, T, brows(d.attn_out, T));
         } else {
             if (L.norm_a) RAD_ISSUE_N(x, L.norm_a, T, brows(d.x, T), RAD_W(L.attn_norm), brows(d.xn, T));
-            const bool multi = L.qkv_multi && L.qkv_multi_q && T <= kMultiRows;
+            const bool multi = L.qkv_multi && L.qkv_multi_q && T <= ds41_multi_rows();
             if (multi) {
                 const auto& dp = m.dense_pairs.at({ D, RAD_SCALE_GROUP });
                 const RadOperand aq = brows(dp.first, T), as = brows(dp.second, T);
@@ -3766,8 +3842,8 @@ static void step(RadCtx* x, const RadBatch* batch) {
              * over. Beside q_an it would hold up q_b, which is ordered behind q_an and so waits for
              * every dispatch in flight; issued after q_b it joins q_b's dispatches and runs under
              * that GEMV instead. The unfused key norm stays beside q_an, which it does not outlast. */
-            const bool use_qkv_m = L.qkv_multi && L.qkv_multi_q && T <= kMultiRows;
-            const bool use_qb_m = L.qb_multi && L.qb_multi_q && T <= kMultiRows;
+            const bool use_qkv_m = L.qkv_multi && L.qkv_multi_q && T <= ds41_multi_rows();
+            const bool use_qb_m = L.qb_multi && L.qb_multi_q && T <= ds41_multi_rows();
             if (use_qkv_m) {
                 if (L.src && !L.qkv_multi_has_c) c_gemm();
                 const RadOperand aq = brows(m.dense_pairs.at({ D, RAD_SCALE_GROUP }).first, T);

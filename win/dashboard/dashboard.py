@@ -26,8 +26,8 @@ from attachments import GooseError, media_urls
 from benchmarks import Benchmarks
 import repo_aliases
 from catalog import canonical_profile, canonical_profile_map
-from catalog import (WAIT_FOR_BUDGET, Catalog, Profile, browse, companion_plan, download_info, local_path,
-                     machine_snapshot, safe_size, utc_stamp, windows_adapters)
+from catalog import (WAIT_FOR_BUDGET, Catalog, Profile, SWA_KV_PLUGINS, browse, companion_plan, download_info,
+                     local_path, machine_snapshot, safe_size, utc_stamp, windows_adapters)
 from discover import Discovery, best_profile, family, profile_fit, scale, shipped_plugins
 from load_failures import COMMIT_PLAN, ENGINE_ERROR, explain as explain_failure, pool_refusal
 from goose_chat import GooseChat, goose_command
@@ -1177,9 +1177,17 @@ class Dashboard:
             raise ValueError("Choose whether to enable API mode and supply a key reference.")
         if api_enabled and api_source and not re.match(r"^(?:env|file):", api_source):
             raise ValueError("Enter a reference in the form env:VARIABLE or file:PATH.")
+        swa_kv = body.get("swa_kv", False)
+        if type(swa_kv) is not bool:
+            raise ValueError("Choose whether to enable BF16 sliding-window KV.")
         if body.get("discover") is not None:
             drafting = self.community_source(body["discover"], name, profile, info)
-        return name, profile, source, info, buses, context, parallel, drafting, requested_port, api_enabled, api_source
+        if swa_kv and (info.get("community") or
+                       info["entries"][0].get("swa_kv_plugin") not in SWA_KV_PLUGINS):
+            raise ValueError("BF16 sliding-window KV is available only for eligible Muse Glimmer profiles "
+                             "with INT8 KV and no existing plugin options.")
+        return (name, profile, source, info, buses, context, parallel, drafting, requested_port,
+                api_enabled, api_source, swa_kv)
 
     def catalog_view(self):
         """The catalog with each profile's fit hint, the same one Discover shows. It never waits on the
@@ -1288,9 +1296,10 @@ class Dashboard:
     def estimate(self, body):
         if not self.desktop or self.observe:
             raise ValueError("GPU memory estimates are available in managed Brilliance Desktop.")
-        if body.keys() - {"profile", "model_path", "buses", "context", "parallel", "drafting", "generation", "plugin"}:
+        if body.keys() - {"profile", "model_path", "buses", "context", "parallel", "drafting", "generation",
+                          "plugin", "swa_kv"}:
             raise ValueError("GPU memory estimates take only local model and GPU settings.")
-        name, profile, source, info, buses, context, parallel, drafting, *_ = self.launch_options(body)
+        name, profile, source, info, buses, context, parallel, drafting, _, _, _, swa_kv = self.launch_options(body)
         entry = info["entries"][0]
         if profile.source != "Built-in" or entry["defaults"].get("tp", "1") != "1":
             raise ValueError("Choose a built-in one-GPU profile.")
@@ -1321,13 +1330,13 @@ class Dashboard:
             self.estimating = True
         try:
             return self.run_estimate(name, profile, source, path, bus, context, parallel, drafting, generation,
-                                     scanned=scanned, plugin=plugin, defaults=entry["defaults"])
+                                     scanned=scanned, plugin=plugin, defaults=entry["defaults"], swa_kv=swa_kv)
         finally:
             with self.lock:
                 self.estimating = False
 
     def run_estimate(self, name, profile, source, path, bus, context, parallel, drafting, generation, *,
-                     scanned=False, plugin="", defaults=None):
+                     scanned=False, plugin="", defaults=None, swa_kv=False):
         adapters = windows_adapters()
         with self.lock:
             self.adapters = adapters
@@ -1340,9 +1349,9 @@ class Dashboard:
         run = self.root / secrets.token_hex(8)
         run.mkdir(parents=True)
         config = profile.path
-        if context is not None or parallel is not None:
+        if context is not None or parallel is not None or swa_kv:
             config = run / profile.path.name
-            config.write_text(profile.tuned(source, context, parallel), encoding="utf-8")
+            config.write_text(profile.tuned(source, context, parallel, swa_kv=swa_kv), encoding="utf-8")
         args = ["-Profile", str(config), "-Model", str(path), "-Bus", str(bus), "-EstimateDir", str(run)]
         if plugin:
             args += ["-Plugin", plugin]
@@ -1439,7 +1448,7 @@ class Dashboard:
     def review_download(self, options, folder=None, *, resolve_sizes=False):
         if self.closing:
             raise ValueError("Brilliance is closing.")
-        name, _, source, info, buses, context, parallel, drafting, requested_port, api_enabled, api_source = options
+        name, _, source, info, buses, context, parallel, drafting, requested_port, api_enabled, api_source, swa_kv = options
         if not info["downloads"] or not self.catalog.download_root:
             raise ValueError("This profile has no available automatic download.")
         if folder is not None and (not isinstance(folder, str) or not folder.strip()):
@@ -1472,7 +1481,7 @@ class Dashboard:
             if transfer.get("unavailable"):
                 raise ValueError(transfer["unavailable"])
         proof = json.dumps([name, source, entry["id"], info["generated_fetch"], plan, identities, buses, context,
-                            parallel, drafting, requested_port, api_enabled, api_source])
+                            parallel, drafting, requested_port, api_enabled, api_source, swa_kv])
         review = {"destination": destination, "free_bytes": free, "files": files,
                   "companions_only": bool(model and missing),
                   "model_gib": None if model else info["download_gib"], "community": info.get("community"),
@@ -1531,7 +1540,7 @@ class Dashboard:
                     or body.get("expected_generation") != self.generation):
                 raise ValueError("The running server changed. Review it before switching.")
             current_port = self.engine_port
-        name, profile, source, info, buses, context, parallel, drafting, port, api, reference = self.launch_options(body)
+        name, profile, source, info, buses, context, parallel, drafting, port, api, reference, swa_kv = self.launch_options(body)
         if info.get("community"):
             raise ValueError("Stop the running model to download and load a Discover model.")
         raw = body.get("model_path", "")
@@ -1547,9 +1556,9 @@ class Dashboard:
         self.root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=self.root) as scratch:
             config = profile.path
-            if context is not None or parallel is not None:
+            if context is not None or parallel is not None or swa_kv:
                 config = Path(scratch) / profile.path.name
-                config.write_text(profile.tuned(source, context, parallel), encoding="utf-8")
+                config.write_text(profile.tuned(source, context, parallel, swa_kv=swa_kv), encoding="utf-8")
             args = ["-Profile", str(config), "-Model", str(path), "-Check", "-SwitchCheck", "-NoPrompt",
                     "-Listen", LOOPBACK, "-Port", str(port), "-ApiKey", "off"]
             if buses:
@@ -1585,7 +1594,7 @@ class Dashboard:
         if self.observe:
             raise ValueError("This dashboard is connected to an independently managed server.")
         options = benchmark_options if benchmark_options is not None else self.launch_options(body)
-        name, profile, source, info, buses, context, parallel, drafting, requested_port, api_enabled, api_source = options
+        name, profile, source, info, buses, context, parallel, drafting, requested_port, api_enabled, api_source, swa_kv = options
         entry = info["entries"][0]
         path = body.get("model_path", "")
         if not isinstance(path, str) or len(path) > 1024:
@@ -1628,9 +1637,9 @@ class Dashboard:
             run = self.root / secrets.token_hex(8)
             run.mkdir()
             config = profile.path
-            if context is not None or parallel is not None or fetch or benchmark_options is not None:
+            if context is not None or parallel is not None or fetch or benchmark_options is not None or swa_kv:
                 config = run / profile.path.name
-                text = profile.tuned(source, context, parallel)
+                text = profile.tuned(source, context, parallel, swa_kv=swa_kv)
                 if generated_fetch:
                     text = re.sub(r"^[ \t]*#[ \t]*brilliance-fetch[ \t]*:.*\n", "", text, flags=re.M)
                     text = generated_fetch + "\n" + text
@@ -1654,9 +1663,11 @@ class Dashboard:
                 # The detected file needn't be remembered: it is found again. A chosen file is.
                 chosen = str(path) if path and not fetch and (not entry["detected"]
                                                               or model_file(entry["detected"]) != path) else ""
-                self.data.remember_load({"profile": name, "path": chosen},
-                                        {"buses": buses, "context": context, "parallel": parallel,
-                                         "drafting": drafting if not info.get("community") else "default"})
+                settings = {"buses": buses, "context": context, "parallel": parallel,
+                            "drafting": drafting if not info.get("community") else "default"}
+                if swa_kv:
+                    settings["swa_kv"] = True
+                self.data.remember_load({"profile": name, "path": chosen}, settings)
             self.profile_name = name
             self.loaded_model_path = self.loaded_plugin = ""
             self.profile_model = entry["id"]
@@ -1670,7 +1681,8 @@ class Dashboard:
             # Key references and credentials never travel in the status response.
             self.launch_settings = {"buses": buses, "context": context, "parallel": parallel,
                                     "drafting": drafting, "engine_port": requested_port,
-                                    "api": api_enabled, "custom_key": bool(api_enabled and api_source)}
+                                    "api": api_enabled, "custom_key": bool(api_enabled and api_source),
+                                    **({"swa_kv": True} if swa_kv else {})}
             args += ["-DesktopGeneration", str(self.generation)]
             self.key = engine_key
             self.api_enabled = api_enabled

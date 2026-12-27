@@ -4,8 +4,8 @@
 # (TP2), with the file's DFly2 block drafter.
 # Two cards cannot hold all the routed experts: each rank keeps the hottest on its card (by keptn's
 # expert profile, beside this file) and the rest in its share of a pinned host pool. Preview: it
-# loads, serves chat, tools and streaming, gives the same text on repeated greedy requests and stops
-# cleanly on Ctrl-Break; no soak, stop-under-load or concurrency qualification has run on it.
+# loads, serves chat, tools and streaming and stops cleanly on Ctrl-Break. Moving experts can
+# change greedy text. No soak, stop-under-load or concurrency qualification has run on it.
 #
 # Against IQR-V4 u3 with the same settings (hy4-2card's file; 2026-12-06, one stream, buses 3 and 9,
 # each R9700 at -20% power / -50 mV / VRAM 2518 MHz): decode 89.6 tok/s against 58.3 (about 54%
@@ -92,4 +92,4 @@ models:
     ngram-warm: true
     vision-tower-placement: ram
     mm-max-patches: 4096
-    deterministic: true
+    deterministic: false

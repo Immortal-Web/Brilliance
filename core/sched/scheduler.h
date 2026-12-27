@@ -938,6 +938,11 @@ private:
      * IKVManager::window_snapshot() so prefix.cpp's and the KV manager's rules live in one
      * place. */
     bool          hit_holes_draft_ = true;
+    /* A block drafter's own window rides in the checkpoint slots of a trunk with a sliding window
+     * and no linear state, flag or no flag: the drafter's context pass must then run behind the
+     * chunks a checkpoint's window covers (block_context). Read off the KV manager, which is told
+     * by Engine::drafter_window_snap; the two must agree. */
+    bool          ckpt_draft_win_ = false;
     /* --draft-max-lanes: whether the last block_begin found the load above the gate (for the log). */
     bool          draft_gate_off_ = false;
     /* --draft-max-lanes, the true zero-draft step: the last block_begin found the load above the
@@ -1041,8 +1046,7 @@ private:
      * (suffix.h). */
     void suffix_index(SchedReq& s, const Request& r);
     /* The rows one sequence's chain verify may carry: 1 + RAD_SCHED_MAX_SPEC, or fewer when a
-     * gated-delta-net op keeps its state under the anchor form, whose replay records hold
-     * rad_gdn_anchor_tmax rows (abi/rad_gdn_anchor.h). Set by init() from the program's ops. */
+     * GDN or GDP anchor state limits the replay records. Set from the program at init. */
     int verify_rows_ = RAD_SCHED_MAX_SPEC + 1;
     /* The same lookup into `out` rather than s.draft, the match counted up to `match_cap`; never the
      * oracle's ids. For the hybrid, which must not touch a head's published proposal until it

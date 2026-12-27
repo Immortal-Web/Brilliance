@@ -3056,4 +3056,114 @@ TEST(draft_depth_tracks_rounds_past_eight) {
     CHECK(sum_round_15 > 0.0);
 }
 
+TEST(ema_cut_stays_in_bounds_and_is_deterministic) {
+    CHECK_EQ(draft_depth_ema_cut(2.4, 1, 5), 2);
+    CHECK_EQ(draft_depth_ema_cut(2.6, 1, 5), 3);
+    CHECK_EQ(draft_depth_ema_cut(-9.0, 1, 5), 1);
+    CHECK_EQ(draft_depth_ema_cut(99.0, 1, 5), 5);    /* finite overflow clamps to hi */
+    CHECK_EQ(draft_depth_ema_cut(NAN, 1, 5), 1);
+    CHECK_EQ(draft_depth_ema_cut(INFINITY, 2, 3), 2);      /* nonfinite returns lo */
+    CHECK_EQ(draft_depth_ema_cut(-INFINITY, 2, 3), 2);
+    CHECK_EQ(draft_depth_ema_cut(3.0, 1, 0), 0);    /* empty step */
+    CHECK_EQ(draft_depth_ema_cut(3.0, 9, 5), 5);    /* inverted bounds */
+    /* Lab's EMA update: 0.65 * exact + 0.35 * old, seeded from the initial cut. */
+    double e = 3.0;
+    e = 0.65 * 1.0 + 0.35 * e;
+    CHECK_EQ(draft_depth_ema_cut(e, 1, 5), 2);
+}
+
+TEST(trained_confidence_head_validates_exact_bytes_shape_and_finiteness) {
+    auto put32 = [](std::vector<uint8_t>& b, size_t off, uint32_t v) {
+        b[off] = (uint8_t)v; b[off + 1] = (uint8_t)(v >> 8);
+        b[off + 2] = (uint8_t)(v >> 16); b[off + 3] = (uint8_t)(v >> 24);
+    };
+    auto putf = [](std::vector<uint8_t>& b, size_t off, float f) {
+        std::memcpy(b.data() + off, &f, sizeof f);
+    };
+    const size_t cm_off = 16 + (size_t)DraftTrainedConf::kDim * sizeof(float);
+    std::vector<uint8_t> bytes((size_t)DraftTrainedConf::kExactBytes, 0);
+    std::memcpy(bytes.data(), "DSPKCONF", 8);
+    put32(bytes, 8, (uint32_t)DraftTrainedConf::kDim);
+    put32(bytes, 12, (uint32_t)DraftTrainedConf::kVocab);
+    putf(bytes, 16, 1.0f);                 /* w_h[0] = 1 */
+    putf(bytes, cm_off + 7 * sizeof(float), 2.0f);  /* cm[7] = 2 */
+
+    DraftTrainedConf h;
+    std::string why;
+    CHECK(h.load_bytes(bytes.data(), bytes.size(), &why));
+    CHECK_EQ(why, std::string(""));
+    CHECK_EQ((int)h.w_h.size(), DraftTrainedConf::kDim);
+    CHECK_EQ((int)h.cm.size(), DraftTrainedConf::kVocab);
+    CHECK_EQ((uint64_t)DraftTrainedConf::kExactBytes, (uint64_t)537616);
+    const uint64_t hash = h.file_hash;
+    CHECK(hash != 0);
+
+    DraftTrainedConf bad;
+    CHECK(!bad.load_bytes(nullptr, 0, &why));
+    CHECK(!bad.load_bytes(bytes.data(), bytes.size() - 1, &why));
+    std::vector<uint8_t> more(bytes);
+    more.push_back(0);
+    CHECK(!bad.load_bytes(more.data(), more.size(), &why));
+    bytes[0] = 'X';
+    CHECK(!bad.load_bytes(bytes.data(), bytes.size(), &why));
+    CHECK(why.find("magic") != std::string::npos);
+    bytes[0] = 'D';
+    put32(bytes, 8, 4096);
+    CHECK(!bad.load_bytes(bytes.data(), bytes.size(), &why));
+    CHECK(why.find("shape") != std::string::npos);
+    put32(bytes, 8, (uint32_t)DraftTrainedConf::kDim);
+    putf(bytes, 16 + 8 * sizeof(float), NAN);
+    CHECK(!bad.load_bytes(bytes.data(), bytes.size(), &why));
+    CHECK(why.find("non-finite") != std::string::npos);
+    putf(bytes, 16 + 8 * sizeof(float), 0.0f);
+    putf(bytes, cm_off + 9 * sizeof(float), INFINITY);
+    CHECK(!bad.load_bytes(bytes.data(), bytes.size(), &why));
+    CHECK(why.find("non-finite") != std::string::npos);
+    putf(bytes, cm_off + 9 * sizeof(float), 0.0f);
+    CHECK(bad.load_bytes(bytes.data(), bytes.size(), &why));
+    CHECK_EQ(bad.file_hash, hash);
+}
+
+TEST(trained_confidence_head_scores_hidden_rows_and_picks_a_prefix) {
+    auto put32 = [](std::vector<uint8_t>& b, size_t off, uint32_t v) {
+        b[off] = (uint8_t)v; b[off + 1] = (uint8_t)(v >> 8);
+        b[off + 2] = (uint8_t)(v >> 16); b[off + 3] = (uint8_t)(v >> 24);
+    };
+    auto putf = [](std::vector<uint8_t>& b, size_t off, float f) {
+        std::memcpy(b.data() + off, &f, sizeof f);
+    };
+    const size_t cm_off = 16 + (size_t)DraftTrainedConf::kDim * sizeof(float);
+    std::vector<uint8_t> bytes((size_t)DraftTrainedConf::kExactBytes, 0);
+    std::memcpy(bytes.data(), "DSPKCONF", 8);
+    put32(bytes, 8, (uint32_t)DraftTrainedConf::kDim);
+    put32(bytes, 12, (uint32_t)DraftTrainedConf::kVocab);
+    putf(bytes, 16, 1.0f);                              /* w_h[0] = 1 */
+    putf(bytes, cm_off + 1 * sizeof(float), 0.0f);      /* cm[1] = 0 */
+    putf(bytes, cm_off + 2 * sizeof(float), 10.0f);     /* cm[2] = 10 */
+    DraftTrainedConf h;
+    CHECK(h.load_bytes(bytes.data(), bytes.size(), nullptr));
+
+    std::vector<uint16_t> row((size_t)DraftTrainedConf::kDim, 0);  /* BF16 zero */
+    CHECK_NEAR(h.logit(row.data(), 1), 0.0f, 1e-6);
+    CHECK_NEAR(h.logit(row.data(), 2), 10.0f, 1e-5);
+    CHECK(std::isnan(h.logit(nullptr, 1)));
+    CHECK(std::isnan(h.logit(row.data(), -1)));
+    CHECK(std::isnan(h.logit(row.data(), DraftTrainedConf::kVocab)));
+    row[0] = 0xbf80;                                    /* BF16 -1.0 */
+    CHECK_NEAR(DraftTrainedConf::bf16_to_f32(0x3f80), 1.0f, 1e-6);
+    CHECK_NEAR(h.logit(row.data(), 2), 9.0f, 1e-5);
+
+    /* Prefix 1..5 while the product of sigmoid scores stays >= kStopProd (0.35). */
+    const float z[] = { 10.f, 10.f, -10.f, 10.f, 10.f };
+    CHECK_EQ(h.choose(z, 5), 2);
+    CHECK_EQ(h.choose(z, 1), 1);
+    CHECK_EQ(h.choose(z, 0), 0);
+    const float low[] = { -10.f, 10.f, 10.f, 10.f, 10.f };
+    CHECK_EQ(h.choose(low, 5), 0);                      /* engine clamps to >= 1 */
+    const float all[] = { 10.f, 10.f, 10.f, 10.f, 10.f };
+    CHECK_EQ(h.choose(all, 5), 5);
+    const float nan_z[] = { NAN, 10.f, 10.f, 10.f, 10.f };
+    CHECK_EQ(h.choose(nan_z, 5), 0);
+}
+
 RAD_TEST_MAIN()

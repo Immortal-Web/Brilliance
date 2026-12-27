@@ -549,7 +549,7 @@ summary { font-weight: 630; }
 #estimate-refresh { margin-top: 6px; }
 .estimate-subhead { margin: 8px 0 3px; font-size: 12px; font-weight: 600; }
 #memory-estimate .endpoint-details :is(dt, dd) { min-width: 0; overflow-wrap: anywhere; }
-#api-mode { width: auto; min-height: auto; }
+#api-mode, #swa-kv { width: auto; min-height: auto; }
 #api-auth-fields { margin-top: 0.65rem; }
 .input-row { display: flex; gap: 7px; }
 .input-row button { flex: none; }

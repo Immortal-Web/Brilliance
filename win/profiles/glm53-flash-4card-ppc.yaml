@@ -11,7 +11,7 @@
 # about 97.7 GiB, so every off-card expert sits in a pinned pool the card reads in place, with no RAM
 # store and nothing on the drive.
 #
-# Greedy text differs from glm53-flash-4card's (both repeat exactly): without the file tier glm5next
+# Greedy text differs from glm53-flash-4card's: without the file tier glm5next
 # splits every expert by width over the four ranks (each holds all 288 a layer, a quarter wide), as
 # the container card's settings do; glm53-flash-4card, with the file tier, gives each rank 72 whole
 # experts. The splits round their int8 activations and sums differently. Process-per-card itself
@@ -61,7 +61,7 @@
 #   prefix-cache-mib: (unset)     no host tier for the prefix cache: one process a card carries it, but this
 #                                 profile was not measured with it. The prefix cache on the cards stays.
 #   num-speculative-tokens: 0     the container has no MTP layer.
-#   deterministic: true           the experts stay where the start placed them, as every check here ran.
+#   deterministic: true           fixed for faster prefill. Use the -decode profile for moving experts.
 #                                 Without it they move by use, as in one process; not measured here.
 #   tp-wire: exact, p2p: off      the collectives carry exact bf16 through pinned host memory (a one-card
 #                                 process cannot reach a peer card, so p2p: on is refused).

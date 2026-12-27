@@ -1291,6 +1291,10 @@ void Engine::drain_p2p_snaps() {
     for (auto& kv : pending) (void)sync_dev_events(kv.second.d2h_ev, kv.second.d2h_dev);
 }
 
+#if defined(_WIN32)
+void link_probe_reuse_clear(long long group);
+#endif
+
 Engine::~Engine() {
     /* An exception can unwind the engine before the entry catch. Wake peers and our
      * own collective gates before waiting on streams. Preserve an earlier fault. */
@@ -1500,6 +1504,12 @@ Engine::~Engine() {
     }
     {
         stoplog::Step st(sl_name + ".plugins_release", stoplog::bound::kRelease);
+#if defined(_WIN32)
+        /* Explicitly drop this tp4 engine's serialized link figures before libr4d can be retired:
+         * a later engine on the same slot (or session) must not inherit them. */
+        if (cfg_.tp == 4)
+            link_probe_reuse_clear(ppc_session_id() ? 4096ll * ppc_session_id() : slot_base_);
+#endif
         if (reg_) reg_->close();
         if (slot_base_ >= 0) rad_engine_release(plugins_.arch_plugin, slot_base_, cfg_.tp);
     }
@@ -1797,7 +1807,7 @@ void Engine::tiering_dispatch(Rank& r, int step, bool prefill) {
         r.mover.pace_collect(!r.stager.staged());
         if (prefill || (step & 1) == 0) {
             /* What the turnover slots follow (MoverConfig::turnover_adaptive). */
-            r.mover.swap_demand((int64_t)swaps.size());
+            r.mover.swap_demand(swaps);
             for (const Swap& s : swaps) {
                 /* Contract: every proposed unit is busy until `issue` takes it or `abandon`
                  * returns it; a dropped proposal stays busy forever. */

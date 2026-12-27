@@ -46,8 +46,8 @@ check(not problems, "setup_list has no problems: %s" % problems)
 check(data["first_test"]["profile"] == "minicpm5-2b-1card" and data["first_test"]["download_gib"], "the first test: %s" % data["first_test"])
 check(data["first_test"]["family"] == "MiniCPM5-2B", "the first test has a display name")
 check(data["recommended"], "there are recommended profiles")
-check([(e["tp"], e["download_gib"]) for e in data["recommended"] if e["profile"] == "relic-y2k-20b-iq8r-v4-1card"] == [(1, 19.80)],
-      "Setup lists the single-card Relic conversion exactly once with its download size")
+check([(e["tp"], e["download_gib"]) for e in data["recommended"] if e["profile"] == "qwen4-35b-1card-df2"] == [(1, 39.85)],
+      "Setup lists the single-card 32 GB suggestion exactly once with its download size")
 picks = {e["profile"]: (e["tp"], e["download_gib"]) for e in data["recommended"]}
 # The package smoke test also names some profiles explicitly. Catch stale
 # selections here, before compiling or unpacking the release ZIP.
@@ -121,7 +121,8 @@ def settings(name):
 
 def check_pair(default, suffix, key, value, previous):
     control = default + suffix
-    alternate = default in {"qwen4-35b-2card-df2", "hy4-2card-m300", "ling-sante-w4a8-2card", "ernie55-u21-2card"}
+    alternate = default in {"qwen4-35b-2card-df2", "hy4-2card-m300", "ling-sante-w4a8-2card",
+                            "ernie55-u21-2card", "ling-sante-exl3-m300-2card", "hy4-2card-m300-batch2048"}
     check((default in recommended) != alternate and control not in recommended, "Setup status for " + default)
     current, old = settings(default), settings(control)
     field = "    " + key + ": "

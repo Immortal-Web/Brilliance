@@ -768,7 +768,7 @@ public:
     /* The swaps the heat engine proposed this step (all classes), once a step before they are
      * issued: what the kept-free turnover follows under MoverConfig::turnover_adaptive, as a
      * running mean over about kTurnMean steps. */
-    void swap_demand(int64_t proposed);
+    void swap_demand(const std::vector<Swap>& proposed);
     /* Re-invalidate every range written by async mover copies since the last quiet drain, so a
      * concurrent dev_page_promote() that snapshotted gen mid-copy sees the post-drain write. */
     void flush_invalidations();
@@ -1353,7 +1353,8 @@ private:
     std::vector<std::pair<float, int32_t>> drop_cand_;
     /* The running mean of swaps proposed a step (swap_demand), and the steps left for which a
      * promotion that found no free slab slot keeps every turnover slot free. */
-    float   demand_mean_ = 0.0f;
+    float   demand_mean_ = 0.0f;   // shared arena
+    std::vector<float> demand_mean_by_class_;   // independent slab pools
     int64_t turn_boost_ = 0;
     static constexpr float   kTurnMean = 64.0f;
     static constexpr int64_t kTurnBoost = 512;

@@ -1,7 +1,7 @@
 # Brilliance profile: Pearcenator Hy4.1 Flash IQR-V4 4.66 bpw V2 on four R9700s
 # SHA-256 b8ebcbfe3d47ad499c1ecef85afc82fa1b91dd325a7987030508d4e677a98338
 # brilliance-fetch: Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD 3a006e789ba65bf03668cd455ec4e477ed02da71 hy41-flash-iqr-v4-4.66bpw.rad
-# brilliance-env: RADIANCE_HY4_JUNCTION=1,RADIANCE_HY4_ENGRAM_EPS=f32,RADIANCE_HY4_INDEXER=fp8,RADIANCE_HY4_PIPE=1,RADIANCE_HY4_PIPE_ATTN=1
+# brilliance-env: RADIANCE_HY4_JUNCTION=1,RADIANCE_HY4_ENGRAM_EPS=f32,RADIANCE_HY4_INDEXER=fp8,RADIANCE_HY4_PIPE=1,RADIANCE_HY4_PIPE_ATTN=1,RADIANCE_HY41_MLA_PREFILL=1
 # Native Hy4.1 with DFly2.1. All experts in VRAM, vision in system RAM.
 # Up to 16 active requests share the KV pool. Each request is capped at 64K.
 # FP8 indexer and pipelined prefill can affect token choices. Use

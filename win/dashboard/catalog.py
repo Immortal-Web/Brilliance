@@ -9,7 +9,7 @@ import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 
 import repo_aliases
@@ -32,6 +32,13 @@ DOCUMENTED_MODEL = re.compile(
 GPU_MEMORY = re.compile(r"^memory:[ \t]*(?:#.*)?\n(?:(?:[ \t]*#.*|[ \t]*|  .*)\n)*?  gpu-memory-mib:[ \t]*(\d+)", re.M)
 # A pipeline stage profile (PP2xTP2): radiance refuses it as a plain server; tools/serve-pipe.ps1 starts it.
 PIPELINE = re.compile(r"^[ \t]*#[ \t]*brilliance-env[ \t]*:.*\bRADIANCE_PIPE_REQUIRED=(?!0\b)\S", re.M)
+# Opt-in BF16 sliding-window KV for a Muse Glimmer profile with an INT8 global cache.
+SWA_KV_OPTION = "swa-kv-bf16"
+SWA_KV_PLUGINS = ("museglimmer", "museglimmer_ktq")
+GLIMMER_NAME = re.compile(r"muse[-_. ]?glimmer", re.I)
+KTQ_TOKEN = re.compile(r"(?<![a-z0-9])ktq(?![a-z0-9])", re.I)
+PLUGIN_OPTIONS_KEY = re.compile(r"(?m)^[ \t]*plugin-options[ \t]*:")
+YAML_INDICATOR = re.compile(r"(?<![A-Za-z0-9_/.:-])[&*]|(?<!\S)!(?:[!<]|\w)|<<:")
 # tools/serve-pipe.ps1 starts a pipeline profile as two stages (RADIANCE_PIPE_STAGE=0/2 and 1/2), each on the
 # profile's own tp cards, so it uses stages x tp GPUs.
 PIPE_STAGES = 2
@@ -232,9 +239,19 @@ NON_CHAT = {"embeddinggemma2": "Embeddings", "nemotron-rerank": "Reranking", "qw
 TITLE_LINE = re.compile(r"^#\s*(?:Brilliance(?: starter| preview)? profile(?:\s*\([^)]*\))?:\s*)?(.+)$")
 TITLE_END = re.compile(r"\s+(?:on|in|with|for|served|from|as)\s|\s*[(,;#]|[.:](?:\s|$)|'s\s")
 
+# Older profiles kept with support docs after leaving the recommendations: their header uses
+# "Brilliance profile for ...", which profile_title cannot read, so keep their family here rather
+# than depending on a recommendation row for the title.
+FALLBACK_FAMILIES = {
+    "deepseek41-2card": "DeepSeek-V4.1-Flash-1214",
+    "deepseek41-2card-oneproc": "DeepSeek-V4.1-Flash-1214",
+}
+
 
 def profile_title(source, stem):
     """A readable title from the profile's header comment; the file stem when the header has none."""
+    if stem in FALLBACK_FAMILIES:
+        return FALLBACK_FAMILIES[stem]
     first = next((line for line in source.splitlines() if line.strip()), "")
     match = TITLE_LINE.match(first.strip())
     text = match[1].strip() if match else ""
@@ -336,7 +353,7 @@ def family_and_variant(entries, recommendations):
                 label = f"Pruned {quant}" + (" · " + VARIANT_WORDS["b32"] if "b32" in words else "")
             elif item["profile"] in ("muse-glimmer-1.5-30b-ktq-1card", "muse-glimmer-1.5-30b-ktq-2card"):
                 label = "KTQ · M500" if "1card" in words else "KTQ · H650"
-            elif item["profile"] == "deepseek41-4card-pearcenator":
+            elif re.fullmatch(r"deepseek41-\d+card-pearcenator", item["profile"]):
                 label = VARIANT_WORDS["pearcenator"]
             elif item["profile"] != base:
                 known = set(stem_words(base))
@@ -389,6 +406,42 @@ def download_info(kind, repo, rev, filename):
 
 def scalar(value):
     return re.split(r"\s+#", value, maxsplit=1)[0].strip().strip("\"'")
+
+
+def swa_kv_plugin(lines):
+    """The Glimmer plugin name for opt-in BF16 sliding KV, or None when the profile is not eligible.
+
+    Requires a single-model, non-pipeline profile with explicit `kv-cache-dtype: i8`, no existing
+    plugin-options, plain unambiguous settings and a recognizable Muse Glimmer model id or configured
+    basename. A `ktq` token selects museglimmer_ktq, otherwise museglimmer. Never reads the model file.
+    """
+    text = "\n".join(lines)
+    if PIPELINE.search(text) or PLUGIN_OPTIONS_KEY.search(text):
+        return None
+    entries = list(models_in(lines))
+    if len(entries) != 1:
+        return None
+    start, end = entries[0]
+    header = MODEL_ENTRY.fullmatch(lines[start])
+    if not header:
+        return None
+    model = header[1].strip().strip("\"'")
+    options = {}
+    for line in lines[start + 1:end]:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        match = SETTING.fullmatch(line)
+        if not match or match[1] in options or YAML_INDICATOR.search(line):
+            return None
+        options[match[1]] = scalar(match[2])
+    if options.get("kv-cache-dtype") != "i8":
+        return None
+    configured = options.get("model", "")
+    name = f"{model} {PureWindowsPath(configured).name}".lower()
+    if not GLIMMER_NAME.search(name):
+        return None
+    return "museglimmer_ktq" if KTQ_TOKEN.search(name) else "museglimmer"
 
 
 INTEGRATED_MEMORY = 2 * 1024**3
@@ -702,6 +755,9 @@ class Profile:
             host_bytes = None
         cap = GPU_MEMORY.search(text + "\n")
         pipeline = bool(PIPELINE.search(text))
+        swa_plugin = swa_kv_plugin(lines) if len(entries) == 1 and not pipeline else None
+        if swa_plugin:
+            entries[0]["swa_kv_plugin"] = swa_plugin
         ranks = profile_gpus(entries[0]["defaults"].get("tp", 1) if entries else 1, False)
         try:
             ppc = len(entries) == 1 and self.split(text, options)
@@ -755,12 +811,18 @@ class Profile:
             misc += (PPC_ROWS_MIB + followers * PPC_FOLLOWER_ROWS_MIB) << 20
         return max(floor, int(options.get("host-headroom-mib", 0)) << 20) + (tiers << 20) + misc
 
-    def tuned(self, source, context, parallel):
+    def tuned(self, source, context, parallel, swa_kv=False):
+        if type(swa_kv) is not bool:
+            raise ValueError("Choose whether to enable BF16 sliding-window KV.")
         lines = source.splitlines()
         entries = list(models_in(lines))
         if len(entries) != 1:
             raise ValueError("Model overrides require a single-model profile.")
         start, end = entries[0]
+        plugin = swa_kv_plugin(lines) if swa_kv else None
+        if swa_kv and plugin not in SWA_KV_PLUGINS:
+            raise ValueError("BF16 sliding-window KV is available only for Muse Glimmer profiles with "
+                             "INT8 KV and no existing plugin options.")
         settings = {"max-model-len": context, "max-num-seqs": parallel}
         for i in range(start + 1, end):
             match = SETTING.fullmatch(lines[i])
@@ -773,6 +835,8 @@ class Profile:
             if match and match[1] == "expert-profile":
                 p = local_path(scalar(match[2]), self.path.parent)
                 lines[i] = f"    expert-profile: {json.dumps(p.as_posix(), ensure_ascii=False)}"
+        if plugin:
+            lines[start + 1:start + 1] = [f"    plugin-options: {{{plugin}: {{{SWA_KV_OPTION}: true}}}}"]
         return "\n".join(lines) + "\n"
 
 

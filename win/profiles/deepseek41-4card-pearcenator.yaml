@@ -1,5 +1,5 @@
 # Brilliance profile: DeepSeek-V4.1-Flash-1214, TP4 Pearcenator prefill with DSpark
-# RDNA4 only. Uses pearce_r4d and one process per card. DSpark stays in VRAM.
+# RDNA4 only. Uses pearce_r4d and automatic process selection. DSpark stays in VRAM.
 # Same model, 32K context, expert recording and memory budgets as TP4 Wave 4.
 # Allow 90 GiB of available host RAM for four 32 GB cards.
 # brilliance-fetch: Pearcenator/DeepSeek-V4.1-Flash-1214-YOCO-RCO-IQR-V4-RAD cd73f9f5c06d1c2306aa2d1e39595fd897af76db

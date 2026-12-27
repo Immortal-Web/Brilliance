@@ -182,7 +182,7 @@ Both placements support pictures. The supplied profiles favour decode speed on t
 5,000-token prompts above.
 
 ```powershell
-.\serve.ps1 nemochonk-flash-pruned-4card -Fetch -Bus 3,6,9,32
+.\serve.ps1 nemochonk-flash-pruned-4card -Fetch
 ```
 
 ### Flash 422B-A24B Preview
@@ -217,13 +217,13 @@ session, 16,384 tokens and drafting off. Nothing else was tested, and there
 is no drafting profile for it.
 
 ```powershell
-.\serve.ps1 nemochonk-flash-iq3r-4card -Fetch -Bus 3,6,9,32
+.\serve.ps1 nemochonk-flash-iq3r-4card -Fetch
 ```
 
 To run the IQ8R file with drafting:
 
 ```powershell
-.\serve.ps1 nemochonk-flash-4card-mtp -Fetch -Bus 3,6,9,32
+.\serve.ps1 nemochonk-flash-4card-mtp -Fetch
 ```
 
 ### Flash startup and picture follow-ups

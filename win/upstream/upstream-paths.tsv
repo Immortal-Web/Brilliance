@@ -38,7 +38,7 @@ arch/common/rad_loop_hook.h	A	loop	looper+brilliance
 arch/common/rad_pipe_link.h	A	link	brilliance
 arch/common/rad_pipe_relay.h	A	pipe	pp2xtp2+brilliance
 arch/deepseek41/CONTRACT.md	A	docs	brilliance
-arch/deepseek41/deepseek41.cpp	M	deepseek	radiance+brilliance
+arch/deepseek41/deepseek41.cpp	M	deepseek	pearcenator+radiance+brilliance
 arch/deepseek41/ds41_vision.h	M	deepseek	radiance+brilliance
 arch/ernie55/ernie55.cpp	M	ernie	ernie55+radiance+brilliance
 arch/ernie55/rad_block_ernie_dsa.h	M	ernie	ernie55+radiance+brilliance
@@ -106,7 +106,7 @@ core/engine.h	M	pipe	pp2xtp2+hy4flash+radiance+brilliance
 core/engine_bringup.cpp	M	ernie	ernie55+pp2xtp2+hy4flash+radiance+brilliance
 core/engine_diag.cpp	M	diag	radiance+brilliance
 core/engine_diagnose.cpp	M	diag	radiance+brilliance
-core/engine_draft.cpp	M	pipe	pp2xtp2+hy4flash+radiance+brilliance
+core/engine_draft.cpp	M	pipe	pearcenator+pp2xtp2+hy4flash+radiance+brilliance
 core/engine_gen.cpp	M	runtime	radiance+brilliance
 core/engine_hostmem.cpp	M	budget	radiance+brilliance
 core/engine_hostmem.h	M	budget	radiance+brilliance
@@ -257,6 +257,7 @@ core/runtime/oracle.cpp	M	runtime	radiance+brilliance
 core/runtime/rank_barrier.cpp	M	runtime	radiance+brilliance
 core/runtime/rank_barrier.h	M	runtime	radiance+brilliance
 core/runtime/rowprefetch.cpp	M	runtime	radiance+brilliance
+core/runtime/rowprefetch.h	M	runtime	radiance+brilliance
 core/runtime/tierexec.cpp	M	runtime	radiance+brilliance
 core/runtime/tierexec.h	M	runtime	radiance+brilliance
 core/runtime/wtab.hip	M	runtime	radiance+brilliance
@@ -279,7 +280,7 @@ core/sched/batch.h	M	pipe	pp2xtp2+hy4flash+radiance+brilliance
 core/sched/derive.cpp	M	scheduler	hy4flash+radiance+brilliance
 core/sched/draft.cpp	M	scheduler	radiance+brilliance
 core/sched/draft.h	M	scheduler	radiance+brilliance
-core/sched/draft_depth.h	M	scheduler	hy4flash+radiance+brilliance
+core/sched/draft_depth.h	M	scheduler	pearcenator+hy4flash+radiance+brilliance
 core/sched/encoder_drain.h	A	scheduler	brilliance
 core/sched/geometry.cpp	M	scheduler	radiance+brilliance
 core/sched/geometry.h	M	scheduler	radiance+brilliance
@@ -494,6 +495,7 @@ libr4d/r4d_ar_mhc_pcn.hip	M	ar	radiance+brilliance
 libr4d/r4d_ar_oneshot_2rank_exact.hip	M	ar	hy4flash+radiance+brilliance
 libr4d/r4d_ar_oneshot_2rank_wht6.h	M	ar	radiance+brilliance
 libr4d/r4d_ar_oneshot_2rank_wht6.hip	M	ar	radiance+brilliance
+libr4d/r4d_ar_pcn_host.h	A	ar	brilliance
 libr4d/r4d_ar_rv.h	A	ar	brilliance
 libr4d/r4d_ar_seq.h	M	ar	hy4flash+radiance+brilliance
 libr4d/r4d_ar_shards.h	M	ar	radiance+brilliance
@@ -533,6 +535,7 @@ libr4d/r4d_fp8_layout.cpp	M	gpu	radiance+brilliance
 libr4d/r4d_fuse.cpp	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_fused_quant.hip	M	gpu	radiance+brilliance
 libr4d/r4d_fwht.h	M	gpu	radiance+brilliance
+libr4d/r4d_gemm_i8a8.hip	M	gpu	pearcenator+radiance+brilliance
 libr4d/r4d_gemm_iqr.hip	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_hc_bf16.hip	M	gpu	radiance+brilliance
 libr4d/r4d_iqr_layout.cpp	M	gpu	hy4flash+radiance+brilliance
@@ -545,7 +548,7 @@ libr4d/r4d_mla_sink.hip	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_model_bf16.hip	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_moe.hip	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_moe_gather.h	M	gpu	hy4flash+radiance+brilliance
-libr4d/r4d_moe_iqr.hip	M	gpu	hy4flash+radiance+brilliance
+libr4d/r4d_moe_iqr.hip	M	gpu	pearcenator+hy4flash+radiance+brilliance
 libr4d/r4d_moe_sort.h	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_nemotron_bf16.hip	M	gpu	radiance+brilliance
 libr4d/r4d_plugin.h	M	gpu	hy4flash+radiance+brilliance
@@ -553,7 +556,7 @@ libr4d/r4d_qsa_score_bf16.hip	M	gpu	radiance+brilliance
 libr4d/r4d_quant_act_fp8.hip	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_rmsnorm_quant_i8.hip	M	gpu	radiance+brilliance
 libr4d/r4d_router_sigmoid.hip	M	gpu	radiance+brilliance
-libr4d/r4d_rows.cpp	M	gpu	hy4flash+radiance+brilliance
+libr4d/r4d_rows.cpp	M	gpu	pearcenator+hy4flash+radiance+brilliance
 libr4d/r4d_selftest.cpp	M	qwen	qwen4+hy4flash+radiance+brilliance
 libr4d/r4d_shapes.cpp	M	gpu	hy4flash+radiance+brilliance
 libr4d/r4d_vit_bf16.hip	M	gpu	hy4flash+radiance+brilliance
@@ -915,11 +918,11 @@ plugin/ktq/plugins/libr4d_nemochonk/tests/libr4d_nemochonk_gpu_test.hip	A	ktq	kt
 plugin/ktq/plugins/libr4d_nemochonk/tests/libr4d_nemochonk_schema_probe.cpp	A	ktq	ktq
 plugin/ktq/plugins/museglimmer_ktq/CMakeLists.txt	A	ktq	ktq
 plugin/ktq/plugins/museglimmer_ktq/README.md	A	ktq	ktq
-plugin/ktq/plugins/museglimmer_ktq/museglimmer_ktq.cpp	A	ktq	ktq
+plugin/ktq/plugins/museglimmer_ktq/museglimmer_ktq.cpp	A	ktq	ktq+brilliance
 plugin/ktq/plugins/museglimmer_ktq/rad_block_museglimmer_vision_ktq.h	A	ktq	ktq
 plugin/ktq/plugins/museglimmer_ktq/rad_museglimmer_chat_ktq.h	A	ktq	ktq
-plugin/ktq/plugins/museglimmer_ktq/tests/museglimmer_ktq_claim_test.cpp	A	ktq	ktq
-plugin/ktq/plugins/museglimmer_ktq/tests/museglimmer_ktq_test.cpp	A	ktq	ktq
+plugin/ktq/plugins/museglimmer_ktq/tests/museglimmer_ktq_claim_test.cpp	A	ktq	ktq+brilliance
+plugin/ktq/plugins/museglimmer_ktq/tests/museglimmer_ktq_test.cpp	A	ktq	ktq+brilliance
 plugin/ktq/plugins/nemochonk_ktq/CMakeLists.txt	A	ktq	ktq
 plugin/ktq/plugins/nemochonk_ktq/README.md	A	ktq	ktq
 plugin/ktq/plugins/nemochonk_ktq/chat.h	A	ktq	ktq
@@ -1820,6 +1823,8 @@ win/profiles/deepseek41-2card-wave4.yaml	A	launch	brilliance
 win/profiles/deepseek41-4card-bakon3.yaml	A	launch	brilliance
 win/profiles/deepseek41-4card-pearcenator.yaml	A	launch	brilliance
 win/profiles/deepseek41-4card-pearcenator-v2.yaml	A	launch	brilliance
+win/profiles/deepseek41-4card-pearcenator-v2-equal.yaml	A	launch	brilliance
+win/profiles/deepseek41-4card-pearcenator-v2-uneven.yaml	A	launch	brilliance
 win/profiles/deepseek41-4card-pool36.yaml	A	launch	brilliance
 win/profiles/ds-v4-pro-qwen35-9b-heretic-1card.yaml	A	launch	brilliance
 win/profiles/flashnext-coder-gguf-1card.yaml	A	launch	brilliance
@@ -2018,6 +2023,7 @@ win/tests/dashboard_races_browser_test.mjs	A	win-tests	brilliance
 win/tests/dashboard_races_extras.mjs	A	win-tests	brilliance
 win/tests/dashboard_races_test.py	A	win-tests	brilliance
 win/tests/dashboard_repo_alias_test.py	A	win-tests	brilliance
+win/tests/dashboard_swa_kv_bf16_test.py	A	win-tests	brilliance
 win/tests/dashboard_test.py	A	win-tests	brilliance
 win/tests/data/plan-report-b5cb-dense.json	A	win-tests	brilliance
 win/tests/data/plan-report-b5cb-routed.json	A	win-tests	brilliance
@@ -2085,6 +2091,8 @@ win/tests/list_cards_selector_cli_test.cmake	A	win-tests	brilliance
 win/tests/load_reservation_test.cpp	A	win-tests	brilliance
 win/tests/msvc_toolset_test.ps1	A	win-tests	brilliance
 win/tests/package_inventory_test.cmake	A	win-tests	brilliance
+win/tests/pair_probe.cpp	A	win-tests	brilliance
+win/tests/pair_probe_kernel.hip	A	win-tests	brilliance
 win/tests/pin_limit_test.cpp	A	win-tests	brilliance
 win/tests/pipe_proxy_test.py	A	pipe	brilliance
 win/tests/plan_only_cli_test.cmake	A	win-tests	brilliance

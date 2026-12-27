@@ -599,7 +599,7 @@
       "file": "dad-vibes/Hy4.1-Flash-INT4-W4A8-FP8-rad-DFLY2/Hy4.1-Flash-INT4-W4A8-FP8-Radiance-DFLY2.rad",
       "licence": "tencent-hy-1.0",
       "gated": false,
-      "index_row": "Hy4-flash",
+      "index_row": "Hy4.1 Flash",
       "use_restrictions": [
         "A Model-as-a-Service business needs a separate written licence from Tencent before use when its worldwide revenue exceeds US$50 million in 12 months, or in a product or service with more than 100 million monthly active users, except qualifying internal use.",
         "Keep the licence, the copyright and attribution notices and the NOTICE file with copies and derivative works."
@@ -614,7 +614,7 @@
       "file": "Pearcenator/Hy4.1-flash-IQR-V4-4.66bpw-RAD/hy41-flash-iqr-v4-4.66bpw.rad",
       "licence": "tencent-hy-1.0",
       "gated": false,
-      "index_row": "Hy4-flash",
+      "index_row": "Hy4.1 Flash",
       "use_restrictions": [
         "A Model-as-a-Service business needs a separate written licence from Tencent before use when its worldwide revenue exceeds US$50 million in 12 months, or in a product or service with more than 100 million monthly active users, except qualifying internal use.",
         "Keep the licence, the copyright and attribution notices and the NOTICE file with copies and derivative works."
@@ -629,7 +629,7 @@
       "file": "Dyluhn/Hy4.1-flash-KTQ-3.5bpw-radiance/hy41-flash-ktq-m350.rad",
       "licence": "tencent-hy-1.0",
       "gated": false,
-      "index_row": "Hy4-flash",
+      "index_row": "Hy4.1 Flash",
       "use_restrictions": [
         "A Model-as-a-Service business needs a separate written licence from Tencent before use when its worldwide revenue exceeds US$50 million in 12 months, or in a product or service with more than 100 million monthly active users, except qualifying internal use.",
         "Keep the licence, the copyright and attribution notices and the NOTICE file with copies and derivative works."
@@ -831,7 +831,11 @@
       "licence": "apache-2.0",
       "gated": false,
       "index_row": "Inkling 2 Mini",
-      "use_restrictions": []
+      "use_restrictions": ["Thinking Machines' Model Acceptable Use Policy applies."],
+      "terms": {
+        "heading": "Inkling 2 Mini",
+        "required_text": ["https://thinkingmachines.ai/model-acceptable-use-policy/"]
+      }
     },
     "qwen-image": {
       "file": "StillDeadcode/radiance-qwen-image-2.1-iq8r/qwen-image-2.1-iq8r.rad",
@@ -1827,6 +1831,18 @@
       }
     },
     "deepseek41-4card-pearcenator-v2": {
+      "support": "Preview",
+      "models": {
+        "deepseek-v4.1-flash": "deepseek-v4.1-flash-1.83bpw"
+      }
+    },
+    "deepseek41-4card-pearcenator-v2-equal": {
+      "support": "Preview",
+      "models": {
+        "deepseek-v4.1-flash": "deepseek-v4.1-flash-1.83bpw"
+      }
+    },
+    "deepseek41-4card-pearcenator-v2-uneven": {
       "support": "Preview",
       "models": {
         "deepseek-v4.1-flash": "deepseek-v4.1-flash-1.83bpw"

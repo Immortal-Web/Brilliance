@@ -46,6 +46,7 @@ void bind(const std::vector<Plugin>& plugins) {
             hooks.capture = optional<CaptureFn>(plugin, "r4d_win_capture_ranges");
             hooks.dump = optional<TextFn>(plugin, "r4d_win_mailbox_dump");
             hooks.open_gates = optional<GateFn>(plugin, "r4d_ar_open_gates");
+            hooks.engine_links = optional<EngineLinksFn>(plugin, "r4d_ar4_engine_links");
         } else if (_stricmp(file, "libref.dll") == 0) {
             hooks.abort_ref = optional<GateFn>(plugin, "ref_collective_abort");
         }

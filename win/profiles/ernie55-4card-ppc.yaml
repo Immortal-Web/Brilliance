@@ -71,14 +71,9 @@
 #   shard-trunk: on               the drafter's trunk and attention split over the ranks, as in the
 #   shard-attn: on                checked run; with both off this layout is refused at plan.
 #   deterministic: false          adjust expert placement to demand. Greedy text can change.
-#                                 Without it they move by use, as in one process; not measured here.
-#   prefill-stage: on             runs the prefill stager on this fixed placement: two layers' share
-#                                 of the pinned experts (643 MiB a card, out of the experts' VRAM:
-#                                 about 101 experts a rank move to the pool) is a ring a prompt step
-#                                 copies each layer's pinned experts into ahead of it. Steps of up to
-#                                 1,024 tokens, decode among them, read in place as before. Output is
-#                                 bit-identical with it off; off, prefill is about 3 times slower
-#                                 (about 347 tok/s at 2K) and decode about 2.6% faster (27.5).
+#   prefill-stage: on             allow prompt staging even if placement is switched to fixed.
+#                                 During long prompt steps a temporary VRAM buffer holds pooled
+#                                 experts ahead of the layer that uses them.
 #   tp-wire: exact, p2p: off      the collectives carry exact bf16 through pinned host memory (a one-card
 #                                 process cannot reach a peer card, so p2p: on is refused).
 #   override-chat-template        the container carries no chat template; the repository's

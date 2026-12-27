@@ -194,6 +194,7 @@ struct Rendezvous {
      * and its card's PCI bus (-1 unknown), which the shard weights are derived from (ar4_settle). */
     double ar4_gbs[R4D_MAX_RANKS] = { 0 };
     int  ar4_bus[R4D_MAX_RANKS] = { 0 };
+    int  ar4_src[R4D_MAX_RANKS] = { 0 };
     /* Brilliance: failed arrivals in the open generation, and the last generation that ended with
      * one (r4d_ar_rv.h). */
     int  failed = 0;
@@ -1308,6 +1309,42 @@ double ar4_probe_gbs() {
     return rate;
 }
 
+#if defined(_WIN32)
+/* Engine-serialized link figures from core/engine_linkprobe.cpp, scoped by the engine's tp group.
+ * The engine clears its group before probing and at shutdown; only complete, rank/bus-validated
+ * four-rank snapshots are ever handed to ar4_settle, so no other engine or reload can bleed in. */
+enum { R4D_AR4_SRC_LEGACY = 0, R4D_AR4_SRC_ENGINE = 1, R4D_AR4_SRC_MIXED = -1 };
+
+struct Ar4EngineLinkSlot {
+  R4DAr4EngineLinks snap;
+  bool held = false;
+};
+static std::mutex g_ar4_engine_links_mu;
+static std::map<long long, Ar4EngineLinkSlot> g_ar4_engine_links;
+
+extern "C" int r4d_ar4_engine_links(long long group, int n, const int* rank,
+                                    const int* bus, const double* gbs) {
+  std::lock_guard<std::mutex> lk(g_ar4_engine_links_mu);
+  if (group < 0 || n <= 0 || !rank || !bus || !gbs) {
+    g_ar4_engine_links.erase(group);
+    return 0;
+  }
+  Ar4EngineLinkSlot slot;
+  slot.snap = r4d_ar4_engine_links_make(group, n, rank, bus, gbs);
+  slot.held = r4d_ar4_engine_links_valid(slot.snap, group, nullptr);
+  g_ar4_engine_links[group] = slot;
+  return slot.held ? 1 : 0;
+}
+
+static bool ar4_engine_links_for(long long group, R4DAr4EngineLinks& out) {
+  std::lock_guard<std::mutex> lk(g_ar4_engine_links_mu);
+  const auto it = g_ar4_engine_links.find(group);
+  if (it == g_ar4_engine_links.end() || !it->second.held) return false;
+  out = it->second.snap;
+  return true;
+}
+#endif
+
 /* The startup line, printed when it differs from the last one (a process builds several instances,
  * r4d_selftest changes the setting between its cases). */
 void ar4_say(const std::string& line) {
@@ -1342,27 +1379,47 @@ int ar4_settle(ArInst* in, int rank, int world) {
     }
     Rendezvous& rv = rv_for(in->group);
     const int bus = ar4_own_bus();
-    const double gbs = spec.kind == R4D_AR4_SPEC_AUTO ? ar4_probe_gbs() : 0.0;
+    /* Auto prefers the engine's serialized 32 MiB probe (one card at a time across processes, so
+     * ppc ranks do not collide). When there is no validated snapshot -- no hook, probe off,
+     * unknown rate, wrong ranks or cards -- fall back to this library's legacy ar4_probe_gbs. */
+    double gbs = 0.0;
+    int src = R4D_AR4_SRC_LEGACY;
+    if (spec.kind == R4D_AR4_SPEC_AUTO) {
+      R4DAr4EngineLinks eng;
+      if (ar4_engine_links_for(in->group, eng) && eng.rank[rank] == rank &&
+          eng.bus[rank] == bus && r4d_ar4_engine_links_valid(eng, in->group, nullptr)) {
+        gbs = eng.gbs[rank];
+        src = R4D_AR4_SRC_ENGINE;
+      } else {
+        gbs = ar4_probe_gbs();
+      }
+    }
     double all_gbs[R4D_AR4_WS];
     int all_bus[R4D_AR4_WS];
+    int all_src[R4D_AR4_WS];
     /* PPC-1 (ppc4-engine): across processes the four records meet in a section of their own. */
-    struct BusRec { double gbs; int32_t bus; int32_t rsv; };
-    BusRec mine{ gbs, bus, 0 };
+    struct BusRec { double gbs; int32_t bus; int32_t src; };
+    BusRec mine{ gbs, bus, src };
     BusRec recs[R4D_MAX_RANKS] = {};
     int xrc = RAD_OK;
     if (settle_meet(in->group, rank, world, &mine, (int)sizeof mine, recs, &xrc)) {
         if (xrc != RAD_OK) return xrc;
-        for (int r = 0; r < R4D_AR4_WS; ++r) { all_gbs[r] = recs[r].gbs; all_bus[r] = recs[r].bus; }
+        for (int r = 0; r < R4D_AR4_WS; ++r) {
+            all_gbs[r] = recs[r].gbs; all_bus[r] = recs[r].bus; all_src[r] = recs[r].src;
+        }
     } else {
         {
             std::lock_guard<std::mutex> lk(rv.m);
             rv.ar4_gbs[rank] = gbs;
             rv.ar4_bus[rank] = bus;
+            rv.ar4_src[rank] = src;
         }
         const int rc = rv_barrier(rv, world);
         if (rc != RAD_OK) return rc;
         std::lock_guard<std::mutex> lk(rv.m);
-        for (int r = 0; r < R4D_AR4_WS; ++r) { all_gbs[r] = rv.ar4_gbs[r]; all_bus[r] = rv.ar4_bus[r]; }
+        for (int r = 0; r < R4D_AR4_WS; ++r) {
+            all_gbs[r] = rv.ar4_gbs[r]; all_bus[r] = rv.ar4_bus[r]; all_src[r] = rv.ar4_src[r];
+        }
     }
     if (spec.kind == R4D_AR4_SPEC_BAD) {
         std::fprintf(stderr, "E r4d: BRILLIANCE_AR4_SHARD_WEIGHTS=%s is not auto, off, even, four weights "
@@ -1374,6 +1431,9 @@ int ar4_settle(ArInst* in, int rank, int world) {
         std::fprintf(stderr, "E r4d: BRILLIANCE_AR4_MIN_ELEMS=%s is not a count of elements\n", menv);
         return RAD_E_INVAL;
     }
+    const char* probe_src = src == R4D_AR4_SRC_ENGINE
+        ? "the engine's serialized 32 MiB link probe"
+        : "the four-rank two-shot's own link probe";
     std::string links;
     for (int r = 0; r < R4D_AR4_WS; ++r) {
         char one[96];
@@ -1401,15 +1461,27 @@ int ar4_settle(ArInst* in, int rank, int world) {
         }
         from = "BRILLIANCE_AR4_SHARD_WEIGHTS=" + std::string(env) + ", by bus";
     } else {
-        if (!r4d_ar4_weights_from_rates(all_gbs, w)) {
-            bool known = true;
-            for (int r = 0; r < R4D_AR4_WS; ++r) known = known && all_gbs[r] > 0.0;
-            ar4_say(std::string("four-rank two-shot: even shards, ") +
-                    (known ? "the links are close enough to equal" : "a link's rate is unknown") +
-                    " (the link probe: " + links + "; BRILLIANCE_AR4_SHARD_WEIGHTS=off keeps them even)");
+        const char* why = nullptr;
+        bool agree = true;
+        for (int r = 0; r < R4D_AR4_WS; ++r) if (all_src[r] != src) agree = false;
+        if (!agree) {
+            why = "the four ranks do not agree on the link measurement source";
+            src = R4D_AR4_SRC_MIXED;
+            probe_src = "mixed link measurement sources";
+        } else if (src == R4D_AR4_SRC_ENGINE) {
+            R4DAr4EngineLinks eng;
+            if (!ar4_engine_links_for(in->group, eng) ||
+                !r4d_ar4_engine_links_valid(eng, in->group, all_bus))
+                why = "the engine's link figures do not match this instance's ranks and buses";
+        }
+        if (!why) why = r4d_ar4_even_reason(all_gbs);
+        if (why) {
+            ar4_say(std::string("four-rank two-shot: even shards, ") + why + " (" + probe_src +
+                    ": " + links + "; BRILLIANCE_AR4_SHARD_WEIGHTS=off keeps them even)");
             return RAD_OK;
         }
-        from = "the link probe";
+        if (!r4d_ar4_weights_from_rates(all_gbs, w)) return RAD_E_STATE;
+        from = std::string("auto, ") + probe_src;
     }
     if (r4d_ar4_weights_equal(w)) {
         ar4_say("four-rank two-shot: even shards (" + from + ": equal weights; " + links + ")");

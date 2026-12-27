@@ -1719,11 +1719,31 @@ private:
      * the next round or ends the chain. depth_of_[i] is drafting row i's final depth, which
      * expect_draft, set_draft and the coupling's bind all take in place of the rounds that ran. */
     DraftDepthCfg depth_cfg_;
+    /* Opt-in DSpark depth pipelining (DeepSeek 1214 V2 only), mutually exclusive:
+     *  - depth_nosync_: Lab's lock-free EMA cut, issued without waiting on depth_ev_[0];
+     *  - conf_trained_: validated DSPKCONF head scoring persistent dspark_head_x rows.
+     * depth_ema_ holds the per-sequence EMA of the exact rule's cut (bounded size);
+     * depth_nosync_settle_ carries the exact readback settle into finish_block_drafter. */
+    bool depth_nosync_ = false;
+    bool conf_trained_ = false;
+    bool depth_nosync_settle_ = false;
+    std::unordered_map<uint64_t, double> depth_ema_;
+    uint64_t depth_mode_hash_ = 0;
+    /* Validated trained confidence head (BRILLIANCE_DS41_CONF): bounded pinned readback of
+     * dspark_head_x (at most 128 rows x 5120 bf16 = 1.25 MiB), no large host allocation. */
+    DraftTrainedConf  conf_head_;
+    rad_buf           conf_buf_      = 0;
+    RadEvent          conf_ev_       = nullptr;
+    int               conf_dim_      = 0;
+    int               conf_rows_     = 0;
+    int               conf_block_    = 0;
+    uint16_t*         conf_x_host_   = nullptr;
     RadEvent      depth_ev_[RAD_MTP_COUPLE_MAX_ROUNDS] = {};
     bool          depth_issued_[RAD_MTP_COUPLE_MAX_ROUNDS] = {};
     RadMtpCoupleState* depth_rb_ = nullptr;             /* pinned [rounds, couple_rows_] */
     std::vector<DraftDepthRow> depth_row_;
     std::vector<int32_t>       depth_of_;
+    std::vector<int32_t>       depth_exact_;  /* reusable exact-cut scratch, sized at load/retune */
     /* --draft-depth-lawless N on a coupled block drafter: issue_block_drafter cuts each row's
      * verify with draft_depth_block_cut (a row with no law verifies N drafts). 0: off, verify all
      * drafts the block produced. */
@@ -1779,6 +1799,9 @@ private:
      * at load (step_state_init, `alloc`: the readback and its events too) and in a warm retune
      * (the readback must exist already). `n_slot` is the card slots the per-row state covers. */
     int           depth_rule_setup(const Config& c, int64_t n_slot, bool alloc);
+    int           depth_mode_init(const Config& c, int64_t n_slot, bool agree = true);
+    void          depth_mode_fini();
+    int           conf_decide();
     int64_t       depth_slots_ = 0;                      /* step_state_init's n_slot */
     int64_t       admit_seqs_ = 0;                       /* a retune's admission cap; 0 = cfg_.max_seqs */
     /* A warm retune (retune()) waiting for the step loop's next idle point, where retune_service
@@ -1912,7 +1935,7 @@ private:
     bool depth_block_ = false;
     bool block_depth_pending_ = false;
     bool block_early_ = false;
-    int  block_depth_decide();
+    int  block_depth_decide(bool from_finish = false);
     void couple_settle(const StepOut& so);
     /* Encoder driver (spec §11, core/engine_mm.cpp): encodes every media item the scheduler waits
      * on, in passes of whole segments, and reads it back into the item. Runs between steps, never

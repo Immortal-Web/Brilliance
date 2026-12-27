@@ -34,4 +34,4 @@ models:
     ngram-warm: true
     vision-tower-placement: ram
     mm-max-patches: 4096
-    deterministic: true
+    deterministic: false

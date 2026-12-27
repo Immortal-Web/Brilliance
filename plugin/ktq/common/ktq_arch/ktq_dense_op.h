@@ -1210,7 +1210,7 @@ struct KtqI8In {
 
     /* `site` names the pair's buffers (`<site>.q8`, `<site>.s8`); x_buf [max_tok, K] bf16, the members' input. */
     int declare(RadBuilder* b, const char* site, int64_t max_tok, int64_t K_in, rad_buf x_buf,
-                std::initializer_list<KtqDenseWeight*> ws) {
+                std::initializer_list<KtqDenseWeight*> ws, bool separate_i8_input = false) {
         *this = KtqI8In{};
         const KtqDenseWeight* i8w = nullptr;
         const KtqDenseWeight* ktqw = nullptr;
@@ -1220,7 +1220,7 @@ struct KtqI8In {
             else if (w->is_ktq || w->is_ktqi) ktqw = w;
         }
         if (!i8w) return RAD_OK;
-        if (ktqw) {
+        if (ktqw && !separate_i8_input) {
             std::fprintf(stderr, "radiance: %s: %s: a shared-input group is int8 as a whole or not at all: '%s' is int8 "
                                  "and a sibling is a ktqi weight\n", ktq_log_tag(), site, i8w->name);
             return RAD_E_FORMAT;
@@ -1461,7 +1461,7 @@ inline rad_op decl_ktqi_rerank(RadBuilder* b, const KtqDenseWeight& head, const 
     const int64_t voff = head.replicated ? 0
                        : (head.span_lo > 0 ? head.span_lo
                                            : (head.rows >= g.n_vocab_all ? 0 : g.vocab_off));
-    RadParam rp[7] = {
+    RadParam rp[9] = {
         RAD_RANGE("M", 1, sr),
         RAD_INT("R", rerank_r),
         RAD_INT("N", N),
@@ -1470,7 +1470,16 @@ inline rad_op decl_ktqi_rerank(RadBuilder* b, const KtqDenseWeight& head, const 
         RAD_STR("codebook", head.cb_name),
         RAD_INT("vocab_off", voff),
     };
-    const rad_op o = rad_decl_op(b, KTQI_OP_RERANK, rp, dh_shard ? 7 : 6, hw, 3);
+    // A rank may read extra rows to complete a 128-row rotation. Only
+    // candidates from its logical vocabulary slice can enter the merge.
+    const int64_t first = dh_shard ? g.vocab_off : 0;
+    const int64_t count = dh_shard ? g.n_vocab : g.n_vocab_all;
+    int np = dh_shard || voff ? 7 : 6;
+    if (first != voff || count != N) {
+        rp[np++] = RAD_INT("own_off", first);
+        rp[np++] = RAD_INT("own_n", count);
+    }
+    const rad_op o = rad_decl_op(b, KTQI_OP_RERANK, rp, np, hw, 3);
     if (!o || !rad_op_resolved(b, o)) return 0;
     if (rr_w) {
         for (int i = 0; i < 3; ++i) rr_w[i] = hw[i];

@@ -529,6 +529,21 @@ class SandboxProfiles(unittest.TestCase):
     def setUp(self):
         self.sp = load_sandbox_profile()
 
+    def test_tiered_experts_adapt_except_for_measured_glm_profiles(self):
+        # Single-process GLM avoids file reads. Base PPC favors first-token latency.
+        # MTP favors total request time. The separate PPC decode profile stays dynamic.
+        fixed = {"glm53-flash-4card", "glm53-flash-4card-ppc", "glm53-flash-4card-ppc-decode-mtp"}
+        for path in (WIN / "profiles").rglob("*.yaml"):
+            if path.name == "sandbox.yaml":
+                continue  # Generated fleet, checked separately against the source profiles.
+            _, body, _ = self.sp.blocks(path)
+            settings = dict(re.findall(r"(?m)^    ([\w-]+):[ \t]+([^\s#]+)", "\n".join(body)))
+            if settings.get("placement") != "expert_tiered":
+                continue
+            with self.subTest(profile=path.name):
+                expected = "true" if path.stem.removesuffix("-b32") in fixed else "false"
+                self.assertEqual(settings.get("deterministic", "false"), expected)
+
     def test_loader_skipped_dlls_match_sandbox_exclusions(self):
         cpp = (WIN.parent / "core/plugin/loader.cpp").read_text(encoding="utf-8")
         m = re.search(r"if \(hierarchy\.empty\(\) && \((.*?)\)\) continue;", cpp, re.S)
@@ -551,6 +566,7 @@ class SandboxProfiles(unittest.TestCase):
         # Libraries the empty hierarchy does discover (ktqi, nano_r4d, libr4d_bailing,
         # libr4d_hy4flash) and non-KTQ Glimmer keep their entries.
         kept = {
+            "glm53-flash-4card",
             "nemochonk-nano-2card", "ling-sante-exl3-m300-2card", "hy41-ktq-2card",
             "qwen4-35b-1card-ktq-m464", "muse-glimmer-1.5-30b-2card",
             "muse-glimmer-1.5-30b-u5-1card", "minicpm5-2b-1card",

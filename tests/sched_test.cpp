@@ -4832,6 +4832,108 @@ TEST(a_prefix_hit_whose_window_snapshot_carries_the_drafters_window_drafts_at_on
     }
 }
 
+namespace {
+struct ColdRun {
+    std::vector<int64_t> committed;   /* checkpoints a later hit can resume from */
+    int64_t stale = 0;                /* planned, then dropped for want of a context pass */
+    int chunks = 0, passes = 0;       /* prefill steps, and drafter context passes behind them */
+};
+/* A cold prompt alone on the server, prefilled in 512-token chunks (or, under --prefix-resume
+ * exact, in chunks of `exact_chunk`) beside a block drafter with a 512-token window. The scheduler
+ * is driven in the engine's order, the context pass ahead of the commit; no engine runs, so the
+ * loop applies Engine::issue_block_drafter's rule itself: a checkpoint with no pass behind it is
+ * reported stale. `linear`: a trunk with linear state, whose slots do not carry the drafter's
+ * window; otherwise a trunk with a sliding window, whose slots do. */
+ColdRun cold_prefill(int n_prompt, int64_t interval, bool linear, const char* policy = nullptr,
+                     int64_t checkpoint_at = 0, int64_t exact_chunk = 0) {
+    Fixture f(/*blocks=*/4096, /*states=*/64, /*max_tok=*/exact_chunk ? exact_chunk : 512,
+              /*max_ctx=*/8192, /*windowed=*/!linear, linear);
+    f.cfg.prefix_exact = exact_chunk > 0;
+    f.cfg.n_spec = 7;
+    f.cfg.checkpoint_interval = interval;
+    if (policy) f.cfg.checkpoint_policy = policy;
+    f.prog.drafter.kind = RAD_DRAFT_BLOCK;
+    f.prog.drafter.depth = 7;
+    f.prog.drafter.window = 512;
+    f.add_draft_window("draft", 512, /*drafter_flag=*/true);
+    if (!linear) f.kv.snap = { 1, 2 };            /* the trunk's window and the drafter's */
+    CHECK_OK(f.start());
+    ColdRun r;
+    auto rq = f.request(n_prompt, 64);
+    rq->checkpoint_at = checkpoint_at;
+    const uint64_t a = f.add(std::move(rq));
+    Scheduler::BlockRow rows[4];
+    for (int st = 0; st < 40 && f.sch.find(a)->output.empty(); ++st) {
+        CHECK(f.sch.step() != nullptr);
+        (void)f.sch.block_begin(8, 7, 512, 99, rows, 4, /*on_card=*/true);
+        const bool pass = f.sch.block_context(st) != nullptr;
+        ++r.chunks;
+        r.passes += pass;
+        for (const StepEntry& e : f.sch.plan().e)
+            if (!linear && !pass && e.ckpt_slot >= 0 && e.ckpt_tok >= 0)
+                f.sch.skip_ckpt_commit(e.seq, (int64_t)e.ctx_len + e.ckpt_tok + 1);
+        f.commit_plain(11);
+        f.sch.block_end();
+    }
+    r.committed = f.pc.committed;
+    r.stale = f.sch.metrics().draft_window_stale_ckpts;
+    return r;
+}
+}  /* namespace */
+
+/* Where the drafter's window rides in the snapshot, a long cold prompt keeps every checkpoint it
+ * plans: the context pass runs behind the chunks a checkpoint's window covers, not only behind the
+ * prompt's last ones. A request that shares part of the prompt resumes from them. */
+TEST(a_cold_prefill_commits_every_checkpoint_that_carries_the_drafters_window) {
+    const ColdRun r = cold_prefill(4000, 512, /*linear=*/false);
+    const std::vector<int64_t> want = { 512, 1024, 1536, 2048, 2560, 3072, 3584, 3984 };
+    CHECK(r.committed == want);
+    CHECK_EQ(r.stale, (int64_t)0);
+    CHECK_EQ(r.chunks, 8);
+    CHECK_EQ(r.passes, 8);
+}
+
+/* Chunks no checkpoint's window reaches still skip the pass: with an interval of four chunks, those
+ * ending 512 and 1024 tokens into each interval (the margin is a window and 64 tokens), and
+ * under tip-only all but the prompt's last ones and those behind a requested checkpoint. */
+TEST(a_cold_prefill_skips_the_drafters_context_pass_where_no_checkpoint_reads_it) {
+    const ColdRun r = cold_prefill(6100, 2048, /*linear=*/false);
+    const std::vector<int64_t> want = { 2048, 4096, 6080 };
+    CHECK(r.committed == want);
+    CHECK_EQ(r.stale, (int64_t)0);
+    CHECK_EQ(r.chunks, 12);
+    CHECK_EQ(r.passes, 6);
+
+    const ColdRun t = cold_prefill(6100, 512, /*linear=*/false, "tip-only");
+    CHECK(t.committed == std::vector<int64_t>{ 6080 });
+    CHECK_EQ(t.stale, (int64_t)0);
+    CHECK_EQ(t.passes, 2);
+
+    const ColdRun k = cold_prefill(6100, 512, /*linear=*/false, "tip-only", /*checkpoint_at=*/2048);
+    const std::vector<int64_t> kept = { 2048, 6080 };
+    CHECK(k.committed == kept);
+    CHECK_EQ(k.stale, (int64_t)0);
+    CHECK_EQ(k.passes, 4);
+
+    /* --prefix-resume exact takes the tail where the last chunk starts, which with a chunk past the
+     * drafter's window is more than a window before the prompt's end. */
+    const ColdRun x = cold_prefill(7000, 512, /*linear=*/false, "tip-only", 0, /*exact_chunk=*/2048);
+    CHECK(x.committed == std::vector<int64_t>{ 6144 });
+    CHECK_EQ(x.stale, (int64_t)0);
+    CHECK_EQ(x.chunks, 4);
+    CHECK_EQ(x.passes, 2);
+}
+
+/* A model with linear state keeps the drafter's window out of its slots (no
+ * --checkpoint-draft-window): its checkpoints need no context pass, and only the chunks the
+ * drafter will read run one. */
+TEST(a_cold_prefill_of_a_linear_state_model_runs_the_context_pass_for_the_last_window_only) {
+    const ColdRun r = cold_prefill(4000, 512, /*linear=*/true);
+    CHECK_EQ((int)r.committed.size(), 8);
+    CHECK_EQ(r.stale, (int64_t)0);
+    CHECK_EQ(r.passes, 3);
+}
+
 /* Linear state, a windowed trunk group, and a split drafter (RadDrafterDecl::window 0)
  * whose own window group is not prefix-cached. With the drafter's window in the checkpoint slot
  * (--checkpoint-draft-window: KVManager::window_snapshot of the drafter's group) a hit resumes at
@@ -11452,6 +11554,48 @@ TEST(a_verify_step_at_the_max_tokens_edge_streams_exactly_max_tokens) {
     CHECK_EQ(r->finish_reason, std::string("length"));
 }
 
+/* A reply whose end-of-generation token is the last one max_tokens or the context allows is
+ * complete, and says so: the server claims a tool call only from a stop. A verify step the limit
+ * cut before its end token was emitted, and a reply with no end token, are cut. */
+TEST(a_reply_that_ends_on_its_last_allowed_token_is_a_stop) {
+    struct Case { int n_prompt, max_tokens, n_accept; uint8_t eos; bool ignore; int n_out; bool stop; };
+    for (const Case& c : {
+             Case{40, 1, 0, 1, false, 1, true},     /* the prefill's own token is the end */
+             Case{40, 1, 0, 0, false, 1, false},
+             Case{40, 1, 0, 1, true, 1, false},     /* ignore_eos: a token like any other */
+             Case{40, 4, 2, 1, false, 4, true},     /* 5, two drafts, the end as the 4th */
+             Case{40, 4, 2, 0, false, 4, false},
+             Case{40, 4, 2, 1, true, 4, false},
+             Case{40, 3, 2, 1, false, 3, false},    /* the end token is one past the limit */
+             Case{40, 4, 4, 1, false, 4, false},    /* the drafts alone pass it */
+             Case{166, 0, 2, 1, false, 4, true},    /* the same three on the context's edge, 170 */
+             Case{166, 0, 2, 0, false, 4, false},
+             Case{167, 0, 2, 1, false, 3, false} }) {
+        server::Sink sink;
+        Fixture f;
+        f.cfg.max_ctx = 170;
+        f.start_spec(4);
+        auto r = f.request(c.n_prompt, c.max_tokens);
+        r->sink = &sink;
+        r->ignore_eos = c.ignore;
+        const uint64_t id = f.add(std::move(r));
+        REQUIRE(id != 0);
+        if (c.max_tokens == 1) {
+            f.step_commit(9, c.eos);
+        } else {
+            f.step_commit(5);
+            CHECK_OK(f.set_draft(id, { 21, 22, 23, 24 }));
+            /* The planner cuts the window to the room left, so the accept count is held to it. */
+            f.step_commit(9, c.eos, [&](const StepEntry& e) { return std::min(c.n_accept, e.n_spec); });
+        }
+        REQUIRE(sink.done());
+        CHECK_EQ(sink.n_produced(), (int64_t)c.n_out);
+        CHECK_EQ(f.sch.find(id)->finish_reason, std::string(c.stop ? "stop" : "length"));
+        CHECK_EQ((int)sink.finish_reason(),
+                 (int)(c.stop ? server::Finish::Stop : server::Finish::Length));
+    }
+}
+
 /* The context bounds the stream the same way, with no max_tokens at all. */
 TEST(a_verify_step_at_the_context_edge_streams_exactly_the_room_left) {
     server::Sink sink;
@@ -12915,6 +13059,32 @@ TEST(the_tp1_draft_trace_preserves_the_first_chunks_on_overflow) {
 
 /* The count a step issued ahead was planned with is binding: a proposal of another length for it is
  * refused (the card verifies the planned rows), under a fixed window as under any other. */
+/* A drafter that proposes past the records an anchor state keeps (a DFlash2 block of 16 on
+ * NemoChonk): the step issued ahead is cut like one built after the commit, and the longer proposal
+ * published for it is cut to the same drafts. */
+TEST(a_step_issued_ahead_is_cut_to_the_records_a_gdp_anchor_state_keeps) {
+    Fixture f;
+    OpInfo op;
+    op.op = "gdp_update";
+    op.base.set_i("head_k", 128);
+    op.base.set_i("head_v", 64);
+    op.base.set_i("householder", 3);
+    op.base.set_s("state_form", "anchor");
+    std::vector<uint64_t> ids;
+    AheadScript sc;
+    sc.tweak = [&](Fixture& setup) { setup.prog.ops.push_back(op); };
+    ahead_setup(f, 15, ids, sc);
+    f.step_req();
+    for (uint64_t id : ids) f.sch.expect_draft(id, 15);
+    const RadBatch* nb = f.sch.step_next();
+    REQUIRE(nb != nullptr);
+    for (int64_t i = 0; i < nb->n_seq; ++i) CHECK_EQ(nb->q_lens[i], 14);
+    CHECK_OK(ahead_commit(f, 0));
+    const std::vector<int32_t> proposal(15, 11);
+    CHECK_OK(f.sch.set_draft(ids[0], proposal.data(), 15));
+    CHECK_EQ(f.sch.find(ids[0])->n_draft, 13);
+}
+
 TEST(a_draft_of_another_depth_than_the_step_issued_ahead_was_planned_with_is_refused) {
     Fixture f;
     std::vector<uint64_t> ids;
@@ -14064,6 +14234,31 @@ TEST(a_suffix_chain_is_cut_to_the_rows_an_anchor_state_keeps) {
         CHECK_OK(f.sch.set_draft(a, kHeadDraft, 3));
         const RadBatch* b = f.step_req();
         const int want = anchor ? 15 : 24;
+        CHECK_EQ(b->n_spec, want);
+        CHECK_EQ(b->n_tok, (int64_t)want + 1);
+        CHECK(f.sch.plan().e[0].suffix);
+    }
+}
+
+/* A gated DeltaProduct head (head_k 128, head_v 64, 3 householder steps) holds 14 replay records:
+ * the next step replays no more, so a longer accepted chain loses state updates. */
+TEST(a_suffix_chain_is_cut_to_the_records_a_gdp_anchor_state_keeps) {
+    for (const bool anchor : { false, true }) {
+        Fixture f;
+        suffix_setup(f, 3, 24);
+        OpInfo op;
+        op.op = "gdp_update";
+        op.base.set_i("head_k", 128);
+        op.base.set_i("head_v", 64);
+        op.base.set_i("householder", 3);
+        op.base.set_s("state_form", anchor ? "anchor" : "per_candidate");
+        f.prog.ops.push_back(op);
+        CHECK_OK(f.start());
+        const uint64_t a = ngram_cycle_request(f);
+        f.step_commit(100);
+        CHECK_OK(f.sch.set_draft(a, kHeadDraft, 3));
+        const RadBatch* b = f.step_req();
+        const int want = anchor ? 13 : 24;
         CHECK_EQ(b->n_spec, want);
         CHECK_EQ(b->n_tok, (int64_t)want + 1);
         CHECK(f.sch.plan().e[0].suffix);
