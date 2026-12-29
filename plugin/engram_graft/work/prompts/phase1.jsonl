@@ -1,0 +1,8 @@
+{"id": "c1", "prompt": "The capital of Australia is"}
+{"id": "c2", "prompt": "def fibonacci(n):\n    \"\"\"Return the n-th Fibonacci number.\"\"\"\n"}
+{"id": "c3", "prompt": "Question: What CadQuery method chamfers edges?\nAnswer:"}
+{"id": "c4", "prompt": "The mitochondria is the powerhouse of the cell. In eukaryotes, it"}
+{"id": "c5", "prompt": "东京是日本的首都，也是"}
+{"id": "m1", "messages": [{"role": "user", "content": "In one sentence, what does a Fourier transform do?"}]}
+{"id": "m2", "messages": [{"role": "user", "content": "Write a Python function that checks whether a string is a palindrome."}]}
+{"id": "m3", "messages": [{"role": "user", "content": "Who wrote 'The Master and Margarita', and in which decade was it first published?"}]}

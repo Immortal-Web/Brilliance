@@ -1,0 +1,210 @@
+{"id": "geo00", "cat": "geo", "ans": "Ouagadougou", "ok": true}
+{"id": "geo01", "cat": "geo", "ans": "Astana", "ok": true}
+{"id": "geo02", "cat": "geo", "ans": "Naypyidaw", "ok": true}
+{"id": "geo03", "cat": "geo", "ans": "Thimphu", "ok": true}
+{"id": "geo04", "cat": "geo", "ans": "Ulaanbaatar", "ok": true}
+{"id": "geo05", "cat": "geo", "ans": "Asunción", "ok": true}
+{"id": "geo06", "cat": "geo", "ans": "Montevideo", "ok": true}
+{"id": "geo07", "cat": "geo", "ans": "Wellington", "ok": true}
+{"id": "geo08", "cat": "geo", "ans": "Abuja", "ok": true}
+{"id": "geo09", "cat": "geo", "ans": "Dodoma", "ok": true}
+{"id": "geo10", "cat": "geo", "ans": "Ljubljana", "ok": true}
+{"id": "geo11", "cat": "geo", "ans": "Riga", "ok": true}
+{"id": "geo12", "cat": "geo", "ans": "Vilnius", "ok": true}
+{"id": "geo13", "cat": "geo", "ans": "Antananarivo", "ok": true}
+{"id": "geo14", "cat": "geo", "ans": "Asmara", "ok": true}
+{"id": "geo15", "cat": "geo", "ans": "Vientiane", "ok": true}
+{"id": "geo16", "cat": "geo", "ans": "Bishkek", "ok": true}
+{"id": "geo17", "cat": "geo", "ans": "Dushanbe", "ok": true}
+{"id": "geo18", "cat": "geo", "ans": "Ashgabat", "ok": true}
+{"id": "geo19", "cat": "geo", "ans": "Baku", "ok": true}
+{"id": "geo20", "cat": "geo", "ans": "Yerevan", "ok": true}
+{"id": "geo21", "cat": "geo", "ans": "Chisinau", "ok": true}
+{"id": "geo22", "cat": "geo", "ans": "Tegucigalpa", "ok": true}
+{"id": "geo23", "cat": "geo", "ans": "Paramaribo", "ok": true}
+{"id": "geo24", "cat": "geo", "ans": "Windhoek", "ok": true}
+{"id": "geo25", "cat": "geo", "ans": "Gaborone", "ok": true}
+{"id": "geo26", "cat": "geo", "ans": "Lilongwe", "ok": true}
+{"id": "geo27", "cat": "geo", "ans": "Maputo", "ok": true}
+{"id": "geo28", "cat": "geo", "ans": "Bamako", "ok": true}
+{"id": "geo29", "cat": "geo", "ans": "Niamey", "ok": true}
+{"id": "geo30", "cat": "geo", "ans": "N'Djamena", "ok": true}
+{"id": "geo31", "cat": "geo", "ans": "Kigali", "ok": true}
+{"id": "geo32", "cat": "geo", "ans": "Muscat", "ok": true}
+{"id": "geo33", "cat": "geo", "ans": "Bandar Seri Begawan", "ok": true}
+{"id": "geo34", "cat": "geo", "ans": "Port Moresby", "ok": true}
+{"id": "geo35", "cat": "geo", "ans": "Suva", "ok": true}
+{"id": "geo36", "cat": "geo", "ans": "Podgorica", "ok": true}
+{"id": "geo37", "cat": "geo", "ans": "Skopje", "ok": true}
+{"id": "geo38", "cat": "geo", "ans": "Carson City", "ok": true}
+{"id": "geo39", "cat": "geo", "ans": "Montpelier", "ok": true}
+{"id": "geo40", "cat": "geo", "ans": "Victoria", "ok": true}
+{"id": "geo41", "cat": "geo", "ans": "Brisbane", "ok": true}
+{"id": "geo42", "cat": "geo", "ans": "Aconcagua", "ok": true}
+{"id": "geo43", "cat": "geo", "ans": "Mount Kilimanjaro", "ok": true}
+{"id": "geo44", "cat": "geo", "ans": "Lake Baikal", "ok": true}
+{"id": "geo45", "cat": "geo", "ans": "Lake Victoria", "ok": true}
+{"id": "geo46", "cat": "geo", "ans": "Bering Strait", "ok": true}
+{"id": "geo47", "cat": "geo", "ans": "Tigris", "ok": true}
+{"id": "geo48", "cat": "geo", "ans": "The Ural Mountains", "ok": true}
+{"id": "geo49", "cat": "geo", "ans": "Sicily", "ok": true}
+{"id": "sci00", "cat": "sci", "ans": "Sb", "ok": true}
+{"id": "sci01", "cat": "sci", "ans": "W", "ok": true}
+{"id": "sci02", "cat": "sci", "ans": "K", "ok": true}
+{"id": "sci03", "cat": "sci", "ans": "Hg", "ok": true}
+{"id": "sci04", "cat": "sci", "ans": "Sn", "ok": true}
+{"id": "sci05", "cat": "sci", "ans": "26", "ok": true}
+{"id": "sci06", "cat": "sci", "ans": "79", "ok": true}
+{"id": "sci07", "cat": "sci", "ans": "92", "ok": true}
+{"id": "sci08", "cat": "sci", "ans": "Molybdenum", "ok": true}
+{"id": "sci09", "cat": "sci", "ans": "Neon", "ok": true}
+{"id": "sci10", "cat": "sci", "ans": "Tungsten", "ok": true}
+{"id": "sci11", "cat": "sci", "ans": "Nitrogen", "ok": true}
+{"id": "sci12", "cat": "sci", "ans": "ohm", "ok": true}
+{"id": "sci13", "cat": "sci", "ans": "Farad", "ok": true}
+{"id": "sci14", "cat": "sci", "ans": "Henry", "ok": true}
+{"id": "sci15", "cat": "sci", "ans": "Weber", "ok": true}
+{"id": "sci16", "cat": "sci", "ans": "candela", "ok": true}
+{"id": "sci17", "cat": "sci", "ans": "Titan", "ok": true}
+{"id": "sci18", "cat": "sci", "ans": "Triton", "ok": true}
+{"id": "sci19", "cat": "sci", "ans": "Mercury", "ok": true}
+{"id": "sci20", "cat": "sci", "ans": "Chloroplast", "ok": true}
+{"id": "sci21", "cat": "sci", "ans": "46", "ok": true}
+{"id": "sci22", "cat": "sci", "ans": "O negative", "ok": true}
+{"id": "sci23", "cat": "sci", "ans": "Femur", "ok": true}
+{"id": "sci24", "cat": "sci", "ans": "Chlorophyll", "ok": true}
+{"id": "sci25", "cat": "sci", "ans": "Alexander Fleming", "ok": true}
+{"id": "sci26", "cat": "sci", "ans": "Nicolaus Copernicus", "ok": true}
+{"id": "sci27", "cat": "sci", "ans": "CH4", "ok": true}
+{"id": "sci28", "cat": "sci", "ans": "-273.15", "ok": true}
+{"id": "sci29", "cat": "sci", "ans": "212", "ok": true}
+{"id": "sci30", "cat": "sci", "ans": "neutron", "ok": true}
+{"id": "sci31", "cat": "sci", "ans": "Johannes Kepler", "ok": true}
+{"id": "sci32", "cat": "sci", "ans": "Friction", "ok": true}
+{"id": "sci33", "cat": "sci", "ans": "Diamond", "ok": true}
+{"id": "sci34", "cat": "sci", "ans": "Pancreas", "ok": true}
+{"id": "hist00", "cat": "hist", "ans": "1066", "ok": true}
+{"id": "hist01", "cat": "hist", "ans": "1789", "ok": true}
+{"id": "hist02", "cat": "hist", "ans": "1215", "ok": true}
+{"id": "hist03", "cat": "hist", "ans": "1453", "ok": true}
+{"id": "hist04", "cat": "hist", "ans": "1989", "ok": true}
+{"id": "hist05", "cat": "hist", "ans": "1969", "ok": true}
+{"id": "hist06", "cat": "hist", "ans": "1914", "ok": true}
+{"id": "hist07", "cat": "hist", "ans": "Augustus", "ok": true}
+{"id": "hist08", "cat": "hist", "ans": "Genghis Khan", "ok": true}
+{"id": "hist09", "cat": "hist", "ans": "Margaret Thatcher", "ok": true}
+{"id": "hist10", "cat": "hist", "ans": "Karl Marx", "ok": true}
+{"id": "hist11", "cat": "hist", "ans": "Michelangelo", "ok": true}
+{"id": "hist12", "cat": "hist", "ans": "Pablo Picasso", "ok": true}
+{"id": "hist13", "cat": "hist", "ans": "Auguste Rodin", "ok": true}
+{"id": "hist14", "cat": "hist", "ans": "Wolfgang Amadeus Mozart", "ok": true}
+{"id": "hist15", "cat": "hist", "ans": "Igor Stravinsky", "ok": true}
+{"id": "hist16", "cat": "hist", "ans": "Antonio Vivaldi", "ok": true}
+{"id": "hist17", "cat": "hist", "ans": "The Colossus of Rhodes", "ok": true}
+{"id": "hist18", "cat": "hist", "ans": "Roald Amundsen", "ok": true}
+{"id": "hist19", "cat": "hist", "ans": "The Inca Empire", "ok": true}
+{"id": "hist20", "cat": "hist", "ans": "Cleopatra", "ok": true}
+{"id": "hist21", "cat": "hist", "ans": "Johannes Gutenberg", "ok": true}
+{"id": "hist22", "cat": "hist", "ans": "Treaty of Versailles", "ok": true}
+{"id": "hist23", "cat": "hist", "ans": "Marie Curie", "ok": true}
+{"id": "hist24", "cat": "hist", "ans": "Joseph Stalin", "ok": true}
+{"id": "lit00", "cat": "lit", "ans": "Mikhail Bulgakov", "ok": true}
+{"id": "lit01", "cat": "lit", "ans": "Gabriel García Márquez", "ok": true}
+{"id": "lit02", "cat": "lit", "ans": "Fyodor Dostoevsky", "ok": true}
+{"id": "lit03", "cat": "lit", "ans": "Herman Melville", "ok": true}
+{"id": "lit04", "cat": "lit", "ans": "Dante Alighieri", "ok": true}
+{"id": "lit05", "cat": "lit", "ans": "Miguel de Cervantes", "ok": true}
+{"id": "lit06", "cat": "lit", "ans": "Franz Kafka", "ok": true}
+{"id": "lit07", "cat": "lit", "ans": "James Joyce", "ok": true}
+{"id": "lit08", "cat": "lit", "ans": "Chinua Achebe", "ok": true}
+{"id": "lit09", "cat": "lit", "ans": "Murasaki Shikibu", "ok": true}
+{"id": "lit10", "cat": "lit", "ans": "Geoffrey Chaucer", "ok": true}
+{"id": "lit11", "cat": "lit", "ans": "Gustave Flaubert", "ok": true}
+{"id": "lit12", "cat": "lit", "ans": "Umberto Eco", "ok": true}
+{"id": "lit13", "cat": "lit", "ans": "Aldous Huxley", "ok": true}
+{"id": "lit14", "cat": "lit", "ans": "Mary Shelley", "ok": true}
+{"id": "lit15", "cat": "lit", "ans": "Frank Herbert", "ok": true}
+{"id": "lit16", "cat": "lit", "ans": "William Gibson", "ok": true}
+{"id": "lit17", "cat": "lit", "ans": "Isaac Asimov", "ok": true}
+{"id": "lit18", "cat": "lit", "ans": "Fyodor Dostoevsky", "ok": true}
+{"id": "lit19", "cat": "lit", "ans": "Leo Tolstoy", "ok": true}
+{"id": "lit20", "cat": "lit", "ans": "Emily Brontë", "ok": true}
+{"id": "lit21", "cat": "lit", "ans": "Antoine de Saint-Exupéry", "ok": true}
+{"id": "lit22", "cat": "lit", "ans": "Samuel Beckett", "ok": true}
+{"id": "lit23", "cat": "lit", "ans": "Walt Whitman", "ok": true}
+{"id": "lit24", "cat": "lit", "ans": "Franz Kafka", "ok": true}
+{"id": "math00", "cat": "math", "ans": "5040", "ok": true}
+{"id": "math01", "cat": "math", "ans": "4096", "ok": true}
+{"id": "math02", "cat": "math", "ans": "13", "ok": true}
+{"id": "math03", "cat": "math", "ans": "12", "ok": true}
+{"id": "math04", "cat": "math", "ans": "20", "ok": true}
+{"id": "math05", "cat": "math", "ans": "720", "ok": true}
+{"id": "math06", "cat": "math", "ans": "cos(x)", "ok": true}
+{"id": "math07", "cat": "math", "ans": "ln|x| + C", "ok": true}
+{"id": "math08", "cat": "math", "ans": "Andrew Wiles", "ok": true}
+{"id": "math09", "cat": "math", "ans": "101", "ok": true}
+{"id": "math10", "cat": "math", "ans": "10", "ok": true}
+{"id": "math11", "cat": "math", "ans": "Octagon", "ok": true}
+{"id": "math12", "cat": "math", "ans": "30", "ok": true}
+{"id": "math13", "cat": "math", "ans": "21", "ok": true}
+{"id": "math14", "cat": "math", "ans": "1010", "ok": true}
+{"id": "code00", "cat": "code", "ans": "lambda", "ok": true}
+{"id": "code01", "cat": "code", "ans": "append", "ok": true}
+{"id": "code02", "cat": "code", "ans": "re", "ok": true}
+{"id": "code03", "cat": "code", "ans": "const", "ok": true}
+{"id": "code04", "cat": "code", "ans": "JSON.parse", "ok": true}
+{"id": "code05", "cat": "code", "ans": "malloc", "ok": true}
+{"id": "code06", "cat": "code", "ans": "free", "ok": true}
+{"id": "code07", "cat": "code", "ans": "WHERE", "ok": true}
+{"id": "code08", "cat": "code", "ans": "HAVING", "ok": true}
+{"id": "code09", "cat": "code", "ans": "git clone", "ok": true}
+{"id": "code10", "cat": "code", "ans": "chmod", "ok": true}
+{"id": "code11", "cat": "code", "ans": "chown", "ok": true}
+{"id": "code12", "cat": "code", "ans": "404", "ok": true}
+{"id": "code13", "cat": "code", "ans": "429", "ok": true}
+{"id": "code14", "cat": "code", "ans": "443", "ok": true}
+{"id": "code15", "cat": "code", "ans": "22", "ok": true}
+{"id": "code16", "cat": "code", "ans": "Cargo", "ok": true}
+{"id": "code17", "cat": "code", "ans": "go", "ok": true}
+{"id": "code18", "cat": "code", "ans": "O(log n)", "ok": true}
+{"id": "code19", "cat": "code", "ans": "Stack", "ok": true}
+{"id": "code20", "cat": "code", "ans": "zeros", "ok": true}
+{"id": "code21", "cat": "code", "ans": "len", "ok": true}
+{"id": "code22", "cat": "code", "ans": "grep", "ok": true}
+{"id": "code23", "cat": "code", "ans": "stdio.h", "ok": true}
+{"id": "code24", "cat": "code", "ans": "yield", "ok": true}
+{"id": "cad00", "cat": "cad", "ans": "difference()", "ok": true}
+{"id": "cad01", "cat": "cad", "ans": "intersection()", "ok": true}
+{"id": "cad02", "cat": "cad", "ans": "linear_extrude", "ok": true}
+{"id": "cad03", "cat": "cad", "ans": "rotate_extrude", "ok": true}
+{"id": "cad04", "cat": "cad", "ans": "fillet", "ok": true}
+{"id": "cad05", "cat": "cad", "ans": "edges().fillet() or edges().chamfer()", "ok": true}
+{"id": "cad06", "cat": "cad", "ans": "Workplane", "ok": true}
+{"id": "cad07", "cat": "cad", "ans": "STEP", "ok": true}
+{"id": "cad08", "cat": "cad", "ans": "OpenCASCADE", "ok": true}
+{"id": "cad09", "cat": "cad", "ans": "G1", "ok": true}
+{"id": "cad10", "cat": "cad", "ans": "G28", "ok": true}
+{"id": "cad11", "cat": "cad", "ans": "0.4", "ok": true}
+{"id": "cad12", "cat": "cad", "ans": "PLA", "ok": true}
+{"id": "cad13", "cat": "cad", "ans": "PartDesign", "ok": true}
+{"id": "cad14", "cat": "cad", "ans": "Ejecting the part", "ok": true}
+{"id": "misc00", "cat": "misc", "ans": "Swiss franc", "ok": true}
+{"id": "misc01", "cat": "misc", "ans": "Rand", "ok": true}
+{"id": "misc02", "cat": "misc", "ans": "Zloty", "ok": true}
+{"id": "misc03", "cat": "misc", "ans": "64", "ok": true}
+{"id": "misc04", "cat": "misc", "ans": "Knight", "ok": true}
+{"id": "misc05", "cat": "misc", "ans": "Vatican City", "ok": true}
+{"id": "misc06", "cat": "misc", "ans": "The cheetah", "ok": true}
+{"id": "misc07", "cat": "misc", "ans": "Ruby", "ok": true}
+{"id": "misc08", "cat": "misc", "ans": "Sapphire", "ok": true}
+{"id": "misc09", "cat": "misc", "ans": "Avocado", "ok": true}
+{"id": "misc10", "cat": "misc", "ans": "Linus Torvalds", "ok": true}
+{"id": "misc11", "cat": "misc", "ans": "Guido van Rossum", "ok": true}
+{"id": "misc12", "cat": "misc", "ans": "Tim Berners-Lee", "ok": true}
+{"id": "misc13", "cat": "misc", "ans": "Venice", "ok": true}
+{"id": "misc14", "cat": "misc", "ans": "11", "ok": true}
+{"id": "misc15", "cat": "misc", "ans": "Piano", "ok": true}
+{"id": "misc16", "cat": "misc", "ans": "Origami", "ok": true}
+{"id": "misc17", "cat": "misc", "ans": "Mandarin Chinese", "ok": true}
+{"id": "misc18", "cat": "misc", "ans": "Great white shark", "ok": false}
+{"id": "misc19", "cat": "misc", "ans": "The Milky Way", "ok": true}

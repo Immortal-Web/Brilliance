@@ -1,0 +1,46 @@
+reference: 474 documents; engine token counts differ from the Muse tokenizer's for 0
+
+== out/kld/a1.json
+group     docs     pos   mean KL   top-1  NLL run  NLL ref      dNLL                95% CI
+qa         210     436   0.00594  98.62%   0.7952   0.8858  -0.09059 [-0.11461, -0.06727]
+         answers: log p(answer) up for 87, down for 123, same for 0; mean change +0.1881 nats, median -0.0016
+qa-hard    206     471   0.01166  98.30%   1.0237   1.1116  -0.08781 [-0.11717, -0.06046]
+         answers: log p(answer) up for 82, down for 124, same for 0; mean change +0.2008 nats, median -0.0059
+docs        32   50725   0.01531  95.82%   2.1392   2.1488  -0.00959 [-0.02658, -0.00042]
+         KL > 1 nat at 63 positions (0.12%): the true next token got likelier at 49, less likely at 14; their mean dNLL -1.803
+readme      12   15388   0.01072  97.17%   1.2705   1.2805  -0.00999 [-0.01312, -0.00646]
+         KL > 1 nat at 9 positions (0.06%): the true next token got likelier at 5, less likely at 4; their mean dNLL -0.145
+code        14   20063   0.01913  96.97%   0.7094   0.7136  -0.00424 [-0.00944, +0.00018]
+         KL > 1 nat at 35 positions (0.17%): the true next token got likelier at 13, less likely at 22; their mean dNLL +0.871
+all text    58   86176   0.01538  96.33%   1.6512   1.6596  -0.00841 [-0.01930, -0.00257]
+         KL > 1 nat at 107 positions (0.12%): the true next token got likelier at 67, less likely at 40; their mean dNLL -0.789
+
+== out/kld/a05.json
+group     docs     pos   mean KL   top-1  NLL run  NLL ref      dNLL                95% CI
+qa         210     436   0.00115  99.31%   0.8552   0.8858  -0.03055 [-0.03997, -0.02189]
+         answers: log p(answer) up for 100, down for 86, same for 24; mean change +0.0634 nats, median +0.0000
+qa-hard    206     471   0.00239  98.73%   1.0824   1.1116  -0.02920 [-0.03902, -0.02057]
+         answers: log p(answer) up for 94, down for 99, same for 13; mean change +0.0668 nats, median -0.0000
+docs        32   50725   0.00222  98.09%   2.1488   2.1488  +0.00007 [-0.00074, +0.00090]
+         KL > 1 nat at 4 positions (0.01%): the true next token got likelier at 0, less likely at 4; their mean dNLL +1.633
+readme      12   15388   0.00297  98.91%   1.2803   1.2805  -0.00023 [-0.00225, +0.00257]
+         KL > 1 nat at 4 positions (0.03%): the true next token got likelier at 2, less likely at 2; their mean dNLL +0.367
+code        14   20063   0.00438  98.60%   0.7130   0.7136  -0.00064 [-0.00221, +0.00077]
+         KL > 1 nat at 2 positions (0.01%): the true next token got likelier at 0, less likely at 2; their mean dNLL +5.072
+all text    58   86176   0.00286  98.36%   1.6594   1.6596  -0.00015 [-0.00091, +0.00061]
+         KL > 1 nat at 10 positions (0.01%): the true next token got likelier at 2, less likely at 8; their mean dNLL +1.814
+
+== out/kld/a1-shuffle.json
+group     docs     pos   mean KL   top-1  NLL run  NLL ref      dNLL                95% CI
+qa         210     436   0.00101  98.85%   0.8825   0.8858  -0.00327 [-0.01217, +0.00522]
+         answers: log p(answer) up for 97, down for 83, same for 30; mean change +0.0068 nats, median +0.0001
+qa-hard    206     471   0.00095  99.79%   1.1230   1.1116  +0.01140 [+0.00143, +0.02211]
+         answers: log p(answer) up for 100, down for 92, same for 14; mean change -0.0261 nats, median +0.0001
+docs        32   50725   0.00354  97.47%   2.1485   2.1488  -0.00027 [-0.00203, +0.00092]
+         KL > 1 nat at 3 positions (0.01%): the true next token got likelier at 2, less likely at 1; their mean dNLL -0.057
+readme      12   15388   0.00359  98.29%   1.2813   1.2805  +0.00082 [-0.00067, +0.00231]
+         KL > 1 nat at 3 positions (0.02%): the true next token got likelier at 2, less likely at 1; their mean dNLL +0.750
+code        14   20063   0.00489  98.28%   0.7139   0.7136  +0.00026 [-0.00173, +0.00197]
+         KL > 1 nat at 2 positions (0.01%): the true next token got likelier at 1, less likely at 1; their mean dNLL +0.728
+all text    58   86176   0.00386  97.81%   1.6596   1.6596  +0.00005 [-0.00106, +0.00096]
+         KL > 1 nat at 8 positions (0.01%): the true next token got likelier at 5, less likely at 3; their mean dNLL +0.442

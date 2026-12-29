@@ -1,0 +1,206 @@
+{"id": "hcap00", "cat": "hcap", "q": "What is the capital of Greenland?", "a": ["Nuuk"]}
+{"id": "hcap01", "cat": "hcap", "q": "What is the capital of the Faroe Islands?", "a": ["Torshavn"]}
+{"id": "hcap02", "cat": "hcap", "q": "What is the capital of Bermuda?", "a": ["Hamilton"]}
+{"id": "hcap03", "cat": "hcap", "q": "What is the capital of Tonga?", "a": ["Nuku'alofa", "Nukualofa", "Nuku alofa"]}
+{"id": "hcap04", "cat": "hcap", "q": "What is the capital of Vanuatu?", "a": ["Port Vila", "Port-Vila"]}
+{"id": "hcap05", "cat": "hcap", "q": "What is the capital of Kiribati?", "a": ["Tarawa", "South Tarawa"]}
+{"id": "hcap06", "cat": "hcap", "q": "What is the capital of Palau?", "a": ["Ngerulmud"]}
+{"id": "hcap07", "cat": "hcap", "q": "What is the capital of Burundi?", "a": ["Gitega", "Bujumbura"]}
+{"id": "hcap08", "cat": "hcap", "q": "What is the capital of Equatorial Guinea?", "a": ["Malabo", "Ciudad de la Paz"]}
+{"id": "hcap09", "cat": "hcap", "q": "What is the capital of Comoros?", "a": ["Moroni"]}
+{"id": "hcap10", "cat": "hcap", "q": "What is the capital of Lesotho?", "a": ["Maseru"]}
+{"id": "hcap11", "cat": "hcap", "q": "What is the capital of Eswatini?", "a": ["Mbabane", "Lobamba"]}
+{"id": "hcap12", "cat": "hcap", "q": "What is the capital of Guinea-Bissau?", "a": ["Bissau"]}
+{"id": "hcap13", "cat": "hcap", "q": "What is the capital of Sierra Leone?", "a": ["Freetown"]}
+{"id": "hcap14", "cat": "hcap", "q": "What is the capital of Liberia?", "a": ["Monrovia"]}
+{"id": "hcap15", "cat": "hcap", "q": "What is the capital of Togo?", "a": ["Lome"]}
+{"id": "hcap16", "cat": "hcap", "q": "What is the capital of Benin?", "a": ["Porto-Novo", "Porto Novo", "Cotonou"]}
+{"id": "hcap17", "cat": "hcap", "q": "What is the capital of Gabon?", "a": ["Libreville"]}
+{"id": "hcap18", "cat": "hcap", "q": "What is the capital of the Central African Republic?", "a": ["Bangui"]}
+{"id": "hcap19", "cat": "hcap", "q": "What is the capital of South Sudan?", "a": ["Juba"]}
+{"id": "hcap20", "cat": "hcap", "q": "What is the capital of Mauritania?", "a": ["Nouakchott"]}
+{"id": "hcap21", "cat": "hcap", "q": "What is the capital of Belize?", "a": ["Belmopan"]}
+{"id": "hcap22", "cat": "hcap", "q": "What is the capital of Saint Lucia?", "a": ["Castries"]}
+{"id": "hcap23", "cat": "hcap", "q": "What is the capital of Grenada?", "a": ["St. George's", "St Georges", "Saint George's", "Saint Georges"]}
+{"id": "hcap24", "cat": "hcap", "q": "What is the capital of Barbados?", "a": ["Bridgetown"]}
+{"id": "hcap25", "cat": "hcap", "q": "What is the capital of Dominica?", "a": ["Roseau"]}
+{"id": "hcap26", "cat": "hcap", "q": "What is the capital of Antigua and Barbuda?", "a": ["St. John's", "St Johns", "Saint John's", "Saint Johns"]}
+{"id": "hcap27", "cat": "hcap", "q": "What is the capital of Samoa?", "a": ["Apia"]}
+{"id": "hcap28", "cat": "hcap", "q": "What is the capital of Tuvalu?", "a": ["Funafuti"]}
+{"id": "hcap29", "cat": "hcap", "q": "What is the capital of the Solomon Islands?", "a": ["Honiara"]}
+{"id": "hcap30", "cat": "hcap", "q": "What is the capital of Timor-Leste?", "a": ["Dili"]}
+{"id": "hcap31", "cat": "hcap", "q": "What is the capital of the Maldives?", "a": ["Male"]}
+{"id": "hcap32", "cat": "hcap", "q": "What is the capital of Djibouti?", "a": ["Djibouti"]}
+{"id": "hcap33", "cat": "hcap", "q": "In which city does Bolivia's national government sit?", "a": ["La Paz"]}
+{"id": "hsub00", "cat": "hsub", "q": "What is the capital of the Indian state of Kerala?", "a": ["Thiruvananthapuram", "Trivandrum"]}
+{"id": "hsub01", "cat": "hsub", "q": "What is the capital of the Indian state of Karnataka?", "a": ["Bengaluru", "Bangalore"]}
+{"id": "hsub02", "cat": "hsub", "q": "What is the capital of the Indian state of Rajasthan?", "a": ["Jaipur"]}
+{"id": "hsub03", "cat": "hsub", "q": "What is the capital of the Indian state of Punjab?", "a": ["Chandigarh"]}
+{"id": "hsub04", "cat": "hsub", "q": "What is the capital of the Brazilian state of Bahia?", "a": ["Salvador"]}
+{"id": "hsub05", "cat": "hsub", "q": "What is the capital of the Russian republic of Tatarstan?", "a": ["Kazan"]}
+{"id": "hsub06", "cat": "hsub", "q": "What is the capital of the Spanish region of Galicia?", "a": ["Santiago de Compostela", "Santiago"]}
+{"id": "hsub07", "cat": "hsub", "q": "What is the capital of the Spanish region of Andalusia?", "a": ["Seville", "Sevilla"]}
+{"id": "hsub08", "cat": "hsub", "q": "What is the capital of the German state of Saxony?", "a": ["Dresden"]}
+{"id": "hsub09", "cat": "hsub", "q": "What is the capital of the German state of Lower Saxony?", "a": ["Hanover", "Hannover"]}
+{"id": "hsub10", "cat": "hsub", "q": "What is the capital of the Swiss canton of Valais?", "a": ["Sion"]}
+{"id": "hsub11", "cat": "hsub", "q": "What is the capital of the Canadian province of Saskatchewan?", "a": ["Regina"]}
+{"id": "hsub12", "cat": "hsub", "q": "What is the capital of the Canadian province of Manitoba?", "a": ["Winnipeg"]}
+{"id": "hsub13", "cat": "hsub", "q": "What is the capital of the Canadian province of Nova Scotia?", "a": ["Halifax"]}
+{"id": "hsub14", "cat": "hsub", "q": "What is the capital of the Canadian province of Alberta?", "a": ["Edmonton"]}
+{"id": "hsub15", "cat": "hsub", "q": "What is the capital of the Australian state of Tasmania?", "a": ["Hobart"]}
+{"id": "hsub16", "cat": "hsub", "q": "What is the capital of the Australian state of Western Australia?", "a": ["Perth"]}
+{"id": "hsub17", "cat": "hsub", "q": "What is the capital of Australia's Northern Territory?", "a": ["Darwin"]}
+{"id": "hsub18", "cat": "hsub", "q": "What is the capital of the US state of South Dakota?", "a": ["Pierre"]}
+{"id": "hsub19", "cat": "hsub", "q": "What is the capital of the US state of North Dakota?", "a": ["Bismarck"]}
+{"id": "hsub20", "cat": "hsub", "q": "What is the capital of the US state of Kentucky?", "a": ["Frankfort"]}
+{"id": "hsub21", "cat": "hsub", "q": "What is the capital of the US state of Oregon?", "a": ["Salem"]}
+{"id": "hsub22", "cat": "hsub", "q": "What is the capital of the US state of Washington?", "a": ["Olympia"]}
+{"id": "hsub23", "cat": "hsub", "q": "What is the capital of the US state of Idaho?", "a": ["Boise"]}
+{"id": "hsub24", "cat": "hsub", "q": "What is the capital of the US state of Wyoming?", "a": ["Cheyenne"]}
+{"id": "hsub25", "cat": "hsub", "q": "What is the capital of the Mexican state of Jalisco?", "a": ["Guadalajara"]}
+{"id": "hsub26", "cat": "hsub", "q": "What is the capital of the Mexican state of Yucatan?", "a": ["Merida"]}
+{"id": "hsub27", "cat": "hsub", "q": "What is the capital of the Chinese province of Sichuan?", "a": ["Chengdu"]}
+{"id": "hsub28", "cat": "hsub", "q": "What is the capital of the Chinese province of Yunnan?", "a": ["Kunming"]}
+{"id": "hsub29", "cat": "hsub", "q": "What is the capital of the Chinese province of Hubei?", "a": ["Wuhan"]}
+{"id": "hsub30", "cat": "hsub", "q": "What is the capital of the Italian region of Sardinia?", "a": ["Cagliari"]}
+{"id": "hsub31", "cat": "hsub", "q": "What is the capital of the Italian region of Piedmont?", "a": ["Turin", "Torino"]}
+{"id": "hsub32", "cat": "hsub", "q": "What is the capital of the French region of Brittany?", "a": ["Rennes"]}
+{"id": "hyear00", "cat": "hyear", "q": "In which year was the Peace of Westphalia signed?", "a": ["1648"]}
+{"id": "hyear01", "cat": "hyear", "q": "In which year was the Peace of Augsburg concluded?", "a": ["1555"]}
+{"id": "hyear02", "cat": "hyear", "q": "In which year was the Edict of Nantes issued?", "a": ["1598"]}
+{"id": "hyear03", "cat": "hyear", "q": "In which year was the Battle of Lepanto fought?", "a": ["1571"]}
+{"id": "hyear04", "cat": "hyear", "q": "In which year was the Battle of Agincourt fought?", "a": ["1415"]}
+{"id": "hyear05", "cat": "hyear", "q": "In which year was the Treaty of Tordesillas signed?", "a": ["1494"]}
+{"id": "hyear06", "cat": "hyear", "q": "In which year did the Suez Canal open?", "a": ["1869"]}
+{"id": "hyear07", "cat": "hyear", "q": "In which year did the Meiji Restoration begin?", "a": ["1868"]}
+{"id": "hyear08", "cat": "hyear", "q": "In which year was the Battle of Tours fought?", "a": ["732"]}
+{"id": "hyear09", "cat": "hyear", "q": "In which year was the Battle of Manzikert fought?", "a": ["1071"]}
+{"id": "hyear10", "cat": "hyear", "q": "In which year was the Battle of Bannockburn fought?", "a": ["1314"]}
+{"id": "hyear11", "cat": "hyear", "q": "In which year was the Battle of Plassey fought?", "a": ["1757"]}
+{"id": "hyear12", "cat": "hyear", "q": "In which year was the Battle of Austerlitz fought?", "a": ["1805"]}
+{"id": "hyear13", "cat": "hyear", "q": "In which year did the Chernobyl disaster happen?", "a": ["1986"]}
+{"id": "hyear14", "cat": "hyear", "q": "In which year did the Tunguska event happen?", "a": ["1908"]}
+{"id": "hyear15", "cat": "hyear", "q": "In which year did Krakatoa erupt catastrophically?", "a": ["1883"]}
+{"id": "hyear16", "cat": "hyear", "q": "In which year did the Great Fire of London happen?", "a": ["1666"]}
+{"id": "hyear17", "cat": "hyear", "q": "In which year was the Treaty of Nanking signed?", "a": ["1842"]}
+{"id": "hyear18", "cat": "hyear", "q": "In which year was the Battle of Midway fought?", "a": ["1942"]}
+{"id": "hyear19", "cat": "hyear", "q": "In which year was Sputnik 1 launched?", "a": ["1957"]}
+{"id": "hyear20", "cat": "hyear", "q": "In which year was Mount Everest first climbed?", "a": ["1953"]}
+{"id": "hyear21", "cat": "hyear", "q": "In which year was the Rosetta Stone found?", "a": ["1799"]}
+{"id": "hyear22", "cat": "hyear", "q": "In which year did Darwin publish On the Origin of Species?", "a": ["1859"]}
+{"id": "hyear23", "cat": "hyear", "q": "In which year did Newton publish the Principia?", "a": ["1687"]}
+{"id": "hyear24", "cat": "hyear", "q": "In which year did Copernicus publish De revolutionibus?", "a": ["1543"]}
+{"id": "hyear25", "cat": "hyear", "q": "In which year did the great Lisbon earthquake happen?", "a": ["1755"]}
+{"id": "hyear26", "cat": "hyear", "q": "In which year was the Hagia Sophia of Justinian completed?", "a": ["537"]}
+{"id": "hyear27", "cat": "hyear", "q": "In which year BC was the Battle of Marathon fought?", "a": ["490"]}
+{"id": "hyear28", "cat": "hyear", "q": "In which year BC was the Battle of Actium fought?", "a": ["31"]}
+{"id": "hyear29", "cat": "hyear", "q": "In which year did the Battle of Waterloo take place?", "a": ["1815"]}
+{"id": "hchem00", "cat": "hchem", "q": "What is the atomic number of bismuth?", "a": ["83"]}
+{"id": "hchem01", "cat": "hchem", "q": "What is the atomic number of zirconium?", "a": ["40"]}
+{"id": "hchem02", "cat": "hchem", "q": "What is the atomic number of cobalt?", "a": ["27"]}
+{"id": "hchem03", "cat": "hchem", "q": "What is the atomic number of iodine?", "a": ["53"]}
+{"id": "hchem04", "cat": "hchem", "q": "What is the atomic number of xenon?", "a": ["54"]}
+{"id": "hchem05", "cat": "hchem", "q": "What is the atomic number of platinum?", "a": ["78"]}
+{"id": "hchem06", "cat": "hchem", "q": "What is the atomic number of titanium?", "a": ["22"]}
+{"id": "hchem07", "cat": "hchem", "q": "What is the atomic number of silver?", "a": ["47"]}
+{"id": "hchem08", "cat": "hchem", "q": "What is the atomic number of lead?", "a": ["82"]}
+{"id": "hchem09", "cat": "hchem", "q": "What is the atomic number of tin?", "a": ["50"]}
+{"id": "hchem10", "cat": "hchem", "q": "Which element has atomic number 37?", "a": ["rubidium"]}
+{"id": "hchem11", "cat": "hchem", "q": "Which element has atomic number 55?", "a": ["caesium", "cesium"]}
+{"id": "hchem12", "cat": "hchem", "q": "Which element has atomic number 64?", "a": ["gadolinium"]}
+{"id": "hchem13", "cat": "hchem", "q": "Which element has atomic number 73?", "a": ["tantalum"]}
+{"id": "hchem14", "cat": "hchem", "q": "Which element has atomic number 45?", "a": ["rhodium"]}
+{"id": "hchem15", "cat": "hchem", "q": "Which element has atomic number 52?", "a": ["tellurium"]}
+{"id": "hchem16", "cat": "hchem", "q": "Which element has atomic number 34?", "a": ["selenium"]}
+{"id": "hchem17", "cat": "hchem", "q": "Which element has atomic number 31?", "a": ["gallium"]}
+{"id": "hchem18", "cat": "hchem", "q": "Which element has atomic number 39?", "a": ["yttrium"]}
+{"id": "hchem19", "cat": "hchem", "q": "Which element has atomic number 63?", "a": ["europium"]}
+{"id": "hchem20", "cat": "hchem", "q": "Which element has atomic number 90?", "a": ["thorium"]}
+{"id": "hchem21", "cat": "hchem", "q": "Which element has atomic number 94?", "a": ["plutonium"]}
+{"id": "hchem22", "cat": "hchem", "q": "Which element has atomic number 23?", "a": ["vanadium"]}
+{"id": "hchem23", "cat": "hchem", "q": "Which element has atomic number 77?", "a": ["iridium"]}
+{"id": "hchem24", "cat": "hchem", "q": "Which element has atomic number 76?", "a": ["osmium"]}
+{"id": "hchem25", "cat": "hchem", "q": "Which element has atomic number 81?", "a": ["thallium"]}
+{"id": "hlit00", "cat": "hlit", "q": "Who wrote The Leopard (Il Gattopardo)?", "a": ["Lampedusa"]}
+{"id": "hlit01", "cat": "hlit", "q": "Who wrote Pedro Paramo?", "a": ["Rulfo"]}
+{"id": "hlit02", "cat": "hlit", "q": "Who wrote The Good Soldier Svejk?", "a": ["Hasek"]}
+{"id": "hlit03", "cat": "hlit", "q": "Who wrote Dead Souls?", "a": ["Gogol"]}
+{"id": "hlit04", "cat": "hlit", "q": "Who wrote Oblomov?", "a": ["Goncharov"]}
+{"id": "hlit05", "cat": "hlit", "q": "Who wrote The Tin Drum?", "a": ["Grass"]}
+{"id": "hlit06", "cat": "hlit", "q": "Who wrote Buddenbrooks?", "a": ["Thomas Mann", "Mann"]}
+{"id": "hlit07", "cat": "hlit", "q": "Who wrote The Man Without Qualities?", "a": ["Musil"]}
+{"id": "hlit08", "cat": "hlit", "q": "Who wrote Doctor Zhivago?", "a": ["Pasternak"]}
+{"id": "hlit09", "cat": "hlit", "q": "Who wrote Fathers and Sons?", "a": ["Turgenev"]}
+{"id": "hlit10", "cat": "hlit", "q": "Who wrote The Charterhouse of Parma?", "a": ["Stendhal"]}
+{"id": "hlit11", "cat": "hlit", "q": "Who wrote Germinal?", "a": ["Zola"]}
+{"id": "hlit12", "cat": "hlit", "q": "Who wrote Gargantua and Pantagruel?", "a": ["Rabelais"]}
+{"id": "hlit13", "cat": "hlit", "q": "Who wrote The Decameron?", "a": ["Boccaccio"]}
+{"id": "hlit14", "cat": "hlit", "q": "Who wrote The Faerie Queene?", "a": ["Spenser"]}
+{"id": "hlit15", "cat": "hlit", "q": "Who wrote Tristram Shandy?", "a": ["Sterne"]}
+{"id": "hlit16", "cat": "hlit", "q": "Who wrote Middlemarch?", "a": ["George Eliot", "Eliot"]}
+{"id": "hlit17", "cat": "hlit", "q": "Who wrote The Moonstone?", "a": ["Wilkie Collins", "Collins"]}
+{"id": "hlit18", "cat": "hlit", "q": "Who wrote Kokoro?", "a": ["Soseki"]}
+{"id": "hlit19", "cat": "hlit", "q": "Who wrote Snow Country?", "a": ["Kawabata"]}
+{"id": "hlit20", "cat": "hlit", "q": "Who wrote Journey to the West?", "a": ["Wu Cheng'en", "Wu Chengen", "Wu Cheng en"]}
+{"id": "hlit21", "cat": "hlit", "q": "Who wrote Dream of the Red Chamber?", "a": ["Cao Xueqin"]}
+{"id": "hlit22", "cat": "hlit", "q": "Who wrote Gitanjali?", "a": ["Tagore"]}
+{"id": "hlit23", "cat": "hlit", "q": "Who wrote Midnight's Children?", "a": ["Rushdie"]}
+{"id": "hlit24", "cat": "hlit", "q": "Who wrote The Remains of the Day?", "a": ["Ishiguro"]}
+{"id": "hlit25", "cat": "hlit", "q": "Who wrote the novel Blindness (Ensaio sobre a Cegueira)?", "a": ["Saramago"]}
+{"id": "hlit26", "cat": "hlit", "q": "Who wrote The Book of Disquiet?", "a": ["Pessoa", "Soares"]}
+{"id": "hlit27", "cat": "hlit", "q": "Who wrote Ficciones?", "a": ["Borges"]}
+{"id": "hlit28", "cat": "hlit", "q": "Who wrote Hopscotch (Rayuela)?", "a": ["Cortazar"]}
+{"id": "hlit29", "cat": "hlit", "q": "Who wrote The Time of the Hero?", "a": ["Vargas Llosa", "Llosa"]}
+{"id": "hlit30", "cat": "hlit", "q": "Who wrote Solaris?", "a": ["Lem"]}
+{"id": "hlit31", "cat": "hlit", "q": "Who wrote Roadside Picnic?", "a": ["Strugatsky", "Strugatski"]}
+{"id": "hlit32", "cat": "hlit", "q": "Who wrote the dystopian novel We, published in the 1920s?", "a": ["Zamyatin"]}
+{"id": "hpeople00", "cat": "hpeople", "q": "Who discovered the electron?", "a": ["Thomson"]}
+{"id": "hpeople01", "cat": "hpeople", "q": "Who discovered the neutron?", "a": ["Chadwick"]}
+{"id": "hpeople02", "cat": "hpeople", "q": "Who discovered the atomic nucleus?", "a": ["Rutherford"]}
+{"id": "hpeople03", "cat": "hpeople", "q": "Who formulated the uncertainty principle?", "a": ["Heisenberg"]}
+{"id": "hpeople04", "cat": "hpeople", "q": "Who formulated the exclusion principle in quantum mechanics?", "a": ["Pauli"]}
+{"id": "hpeople05", "cat": "hpeople", "q": "Who discovered X-rays?", "a": ["Rontgen", "Roentgen"]}
+{"id": "hpeople06", "cat": "hpeople", "q": "Who discovered radioactivity in 1896?", "a": ["Becquerel"]}
+{"id": "hpeople07", "cat": "hpeople", "q": "Who first synthesised urea from inorganic compounds in 1828?", "a": ["Wohler", "Woehler"]}
+{"id": "hpeople08", "cat": "hpeople", "q": "Who published the first widely recognised periodic table in 1869?", "a": ["Mendeleev", "Mendeleyev"]}
+{"id": "hpeople09", "cat": "hpeople", "q": "Who proposed the ring structure of benzene?", "a": ["Kekule"]}
+{"id": "hpeople10", "cat": "hpeople", "q": "Who developed the first inactivated polio vaccine?", "a": ["Salk"]}
+{"id": "hpeople11", "cat": "hpeople", "q": "Who described the circulation of the blood in 1628?", "a": ["Harvey"]}
+{"id": "hpeople12", "cat": "hpeople", "q": "Who introduced logarithms in 1614?", "a": ["Napier"]}
+{"id": "hpeople13", "cat": "hpeople", "q": "Who proved the incompleteness theorems?", "a": ["Godel", "Goedel"]}
+{"id": "hpeople14", "cat": "hpeople", "q": "Who created the C programming language?", "a": ["Ritchie"]}
+{"id": "hpeople15", "cat": "hpeople", "q": "Who created C++?", "a": ["Stroustrup"]}
+{"id": "hpeople16", "cat": "hpeople", "q": "Who created Perl?", "a": ["Larry Wall", "Wall"]}
+{"id": "hpeople17", "cat": "hpeople", "q": "Who created the Ruby programming language?", "a": ["Matsumoto", "Matz"]}
+{"id": "hpeople18", "cat": "hpeople", "q": "Who created JavaScript?", "a": ["Eich"]}
+{"id": "hpeople19", "cat": "hpeople", "q": "Who created Lisp?", "a": ["McCarthy"]}
+{"id": "hpeople20", "cat": "hpeople", "q": "Who led the team that created Fortran?", "a": ["Backus"]}
+{"id": "hpeople21", "cat": "hpeople", "q": "Who created Java?", "a": ["Gosling"]}
+{"id": "hpeople22", "cat": "hpeople", "q": "Who created PHP?", "a": ["Lerdorf"]}
+{"id": "hpeople23", "cat": "hpeople", "q": "Who wrote The Art of Computer Programming?", "a": ["Knuth"]}
+{"id": "hpeople24", "cat": "hpeople", "q": "Who wrote the first GNU Emacs?", "a": ["Stallman"]}
+{"id": "hpeople25", "cat": "hpeople", "q": "Who created the Vim text editor?", "a": ["Moolenaar"]}
+{"id": "hpeople26", "cat": "hpeople", "q": "Who invented the quicksort algorithm?", "a": ["Hoare"]}
+{"id": "hpeople27", "cat": "hpeople", "q": "Which person does the R in RSA stand for?", "a": ["Rivest"]}
+{"id": "hplace00", "cat": "hplace", "q": "What is the longest river in Europe?", "a": ["Volga"]}
+{"id": "hplace01", "cat": "hplace", "q": "What is the largest country in Africa by area?", "a": ["Algeria"]}
+{"id": "hplace02", "cat": "hplace", "q": "What is the highest mountain in the Caucasus?", "a": ["Elbrus"]}
+{"id": "hplace03", "cat": "hplace", "q": "What is the highest mountain on the Australian mainland?", "a": ["Kosciuszko"]}
+{"id": "hplace04", "cat": "hplace", "q": "What is the longest river in Asia?", "a": ["Yangtze"]}
+{"id": "hplace05", "cat": "hplace", "q": "Which river flows through Lisbon?", "a": ["Tagus", "Tejo"]}
+{"id": "hplace06", "cat": "hplace", "q": "Which river flows through Warsaw?", "a": ["Vistula"]}
+{"id": "hplace07", "cat": "hplace", "q": "Which river flows through Prague?", "a": ["Vltava"]}
+{"id": "hplace08", "cat": "hplace", "q": "Which river flows through Florence?", "a": ["Arno"]}
+{"id": "hplace09", "cat": "hplace", "q": "Which river flows through Dublin?", "a": ["Liffey"]}
+{"id": "hplace10", "cat": "hplace", "q": "Which river flows through Saint Petersburg?", "a": ["Neva"]}
+{"id": "hplace11", "cat": "hplace", "q": "Which river flows through Kyiv?", "a": ["Dnieper", "Dnipro"]}
+{"id": "hplace12", "cat": "hplace", "q": "Which river flows through Seoul?", "a": ["Han"]}
+{"id": "hplace13", "cat": "hplace", "q": "Which river flows through Bangkok?", "a": ["Chao Phraya"]}
+{"id": "hplace14", "cat": "hplace", "q": "Which lake lies on the border of Peru and Bolivia?", "a": ["Titicaca"]}
+{"id": "hplace15", "cat": "hplace", "q": "Which desert covers much of Botswana?", "a": ["Kalahari"]}
+{"id": "hplace16", "cat": "hplace", "q": "Which desert lies in northern Chile?", "a": ["Atacama"]}
+{"id": "hplace17", "cat": "hplace", "q": "Which strait separates Denmark and Sweden?", "a": ["Oresund", "Sound"]}
+{"id": "hplace18", "cat": "hplace", "q": "Which strait separates Sicily from mainland Italy?", "a": ["Messina"]}
+{"id": "hplace19", "cat": "hplace", "q": "Which strait separates Tasmania from mainland Australia?", "a": ["Bass"]}
+{"id": "hplace20", "cat": "hplace", "q": "Which strait separates the Malay Peninsula from Sumatra?", "a": ["Malacca"]}
+{"id": "hplace21", "cat": "hplace", "q": "What is the world's highest uninterrupted waterfall?", "a": ["Angel"]}

@@ -1,0 +1,210 @@
+{"id": "geo00", "cat": "geo", "q": "What is the capital of Burkina Faso?", "a": ["Ouagadougou"]}
+{"id": "geo01", "cat": "geo", "q": "What is the capital of Kazakhstan?", "a": ["Astana", "Nur-Sultan"]}
+{"id": "geo02", "cat": "geo", "q": "What is the capital of Myanmar?", "a": ["Naypyidaw", "Nay Pyi Taw", "Naypyitaw"]}
+{"id": "geo03", "cat": "geo", "q": "What is the capital of Bhutan?", "a": ["Thimphu"]}
+{"id": "geo04", "cat": "geo", "q": "What is the capital of Mongolia?", "a": ["Ulaanbaatar", "Ulan Bator"]}
+{"id": "geo05", "cat": "geo", "q": "What is the capital of Paraguay?", "a": ["Asuncion"]}
+{"id": "geo06", "cat": "geo", "q": "What is the capital of Uruguay?", "a": ["Montevideo"]}
+{"id": "geo07", "cat": "geo", "q": "What is the capital of New Zealand?", "a": ["Wellington"]}
+{"id": "geo08", "cat": "geo", "q": "What is the capital of Nigeria?", "a": ["Abuja"]}
+{"id": "geo09", "cat": "geo", "q": "What is the capital of Tanzania?", "a": ["Dodoma"]}
+{"id": "geo10", "cat": "geo", "q": "What is the capital of Slovenia?", "a": ["Ljubljana"]}
+{"id": "geo11", "cat": "geo", "q": "What is the capital of Latvia?", "a": ["Riga"]}
+{"id": "geo12", "cat": "geo", "q": "What is the capital of Lithuania?", "a": ["Vilnius"]}
+{"id": "geo13", "cat": "geo", "q": "What is the capital of Madagascar?", "a": ["Antananarivo"]}
+{"id": "geo14", "cat": "geo", "q": "What is the capital of Eritrea?", "a": ["Asmara"]}
+{"id": "geo15", "cat": "geo", "q": "What is the capital of Laos?", "a": ["Vientiane"]}
+{"id": "geo16", "cat": "geo", "q": "What is the capital of Kyrgyzstan?", "a": ["Bishkek"]}
+{"id": "geo17", "cat": "geo", "q": "What is the capital of Tajikistan?", "a": ["Dushanbe"]}
+{"id": "geo18", "cat": "geo", "q": "What is the capital of Turkmenistan?", "a": ["Ashgabat", "Ashkhabad"]}
+{"id": "geo19", "cat": "geo", "q": "What is the capital of Azerbaijan?", "a": ["Baku"]}
+{"id": "geo20", "cat": "geo", "q": "What is the capital of Armenia?", "a": ["Yerevan"]}
+{"id": "geo21", "cat": "geo", "q": "What is the capital of Moldova?", "a": ["Chisinau"]}
+{"id": "geo22", "cat": "geo", "q": "What is the capital of Honduras?", "a": ["Tegucigalpa"]}
+{"id": "geo23", "cat": "geo", "q": "What is the capital of Suriname?", "a": ["Paramaribo"]}
+{"id": "geo24", "cat": "geo", "q": "What is the capital of Namibia?", "a": ["Windhoek"]}
+{"id": "geo25", "cat": "geo", "q": "What is the capital of Botswana?", "a": ["Gaborone"]}
+{"id": "geo26", "cat": "geo", "q": "What is the capital of Malawi?", "a": ["Lilongwe"]}
+{"id": "geo27", "cat": "geo", "q": "What is the capital of Mozambique?", "a": ["Maputo"]}
+{"id": "geo28", "cat": "geo", "q": "What is the capital of Mali?", "a": ["Bamako"]}
+{"id": "geo29", "cat": "geo", "q": "What is the capital of Niger?", "a": ["Niamey"]}
+{"id": "geo30", "cat": "geo", "q": "What is the capital of Chad?", "a": ["N'Djamena", "Ndjamena"]}
+{"id": "geo31", "cat": "geo", "q": "What is the capital of Rwanda?", "a": ["Kigali"]}
+{"id": "geo32", "cat": "geo", "q": "What is the capital of Oman?", "a": ["Muscat"]}
+{"id": "geo33", "cat": "geo", "q": "What is the capital of Brunei?", "a": ["Bandar Seri Begawan"]}
+{"id": "geo34", "cat": "geo", "q": "What is the capital of Papua New Guinea?", "a": ["Port Moresby"]}
+{"id": "geo35", "cat": "geo", "q": "What is the capital of Fiji?", "a": ["Suva"]}
+{"id": "geo36", "cat": "geo", "q": "What is the capital of Montenegro?", "a": ["Podgorica"]}
+{"id": "geo37", "cat": "geo", "q": "What is the capital of North Macedonia?", "a": ["Skopje"]}
+{"id": "geo38", "cat": "geo", "q": "What is the capital of the US state of Nevada?", "a": ["Carson City"]}
+{"id": "geo39", "cat": "geo", "q": "What is the capital of the US state of Vermont?", "a": ["Montpelier"]}
+{"id": "geo40", "cat": "geo", "q": "What is the capital of the Canadian province of British Columbia?", "a": ["Victoria"]}
+{"id": "geo41", "cat": "geo", "q": "What is the capital of the Australian state of Queensland?", "a": ["Brisbane"]}
+{"id": "geo42", "cat": "geo", "q": "What is the highest mountain in South America?", "a": ["Aconcagua"]}
+{"id": "geo43", "cat": "geo", "q": "What is the highest mountain in Africa?", "a": ["Kilimanjaro"]}
+{"id": "geo44", "cat": "geo", "q": "What is the deepest lake in the world?", "a": ["Baikal"]}
+{"id": "geo45", "cat": "geo", "q": "What is the largest lake in Africa?", "a": ["Victoria"]}
+{"id": "geo46", "cat": "geo", "q": "Which strait separates Asia from North America?", "a": ["Bering"]}
+{"id": "geo47", "cat": "geo", "q": "Which river flows through Baghdad?", "a": ["Tigris"]}
+{"id": "geo48", "cat": "geo", "q": "Which mountain range is traditionally taken as the boundary between Europe and Asia?", "a": ["Ural", "Urals"]}
+{"id": "geo49", "cat": "geo", "q": "What is the largest island in the Mediterranean Sea?", "a": ["Sicily"]}
+{"id": "sci00", "cat": "sci", "q": "What is the chemical symbol for antimony?", "a": ["Sb"]}
+{"id": "sci01", "cat": "sci", "q": "What is the chemical symbol for tungsten?", "a": ["W"]}
+{"id": "sci02", "cat": "sci", "q": "What is the chemical symbol for potassium?", "a": ["K"]}
+{"id": "sci03", "cat": "sci", "q": "What is the chemical symbol for mercury?", "a": ["Hg"]}
+{"id": "sci04", "cat": "sci", "q": "What is the chemical symbol for tin?", "a": ["Sn"]}
+{"id": "sci05", "cat": "sci", "q": "What is the atomic number of iron?", "a": ["26"]}
+{"id": "sci06", "cat": "sci", "q": "What is the atomic number of gold?", "a": ["79"]}
+{"id": "sci07", "cat": "sci", "q": "What is the atomic number of uranium?", "a": ["92"]}
+{"id": "sci08", "cat": "sci", "q": "Which element has atomic number 42?", "a": ["molybdenum"]}
+{"id": "sci09", "cat": "sci", "q": "Which element has atomic number 10?", "a": ["neon"]}
+{"id": "sci10", "cat": "sci", "q": "Which element has atomic number 74?", "a": ["tungsten"]}
+{"id": "sci11", "cat": "sci", "q": "What is the most abundant gas in Earth's atmosphere?", "a": ["nitrogen"]}
+{"id": "sci12", "cat": "sci", "q": "What is the SI unit of electrical resistance?", "a": ["ohm"]}
+{"id": "sci13", "cat": "sci", "q": "What is the SI unit of capacitance?", "a": ["farad"]}
+{"id": "sci14", "cat": "sci", "q": "What is the SI unit of inductance?", "a": ["henry"]}
+{"id": "sci15", "cat": "sci", "q": "What is the SI unit of magnetic flux?", "a": ["weber"]}
+{"id": "sci16", "cat": "sci", "q": "What is the SI unit of luminous intensity?", "a": ["candela"]}
+{"id": "sci17", "cat": "sci", "q": "What is the largest moon of Saturn?", "a": ["Titan"]}
+{"id": "sci18", "cat": "sci", "q": "What is the largest moon of Neptune?", "a": ["Triton"]}
+{"id": "sci19", "cat": "sci", "q": "Which planet is closest to the Sun?", "a": ["Mercury"]}
+{"id": "sci20", "cat": "sci", "q": "In which organelle does photosynthesis take place?", "a": ["chloroplast", "chloroplasts"]}
+{"id": "sci21", "cat": "sci", "q": "How many chromosomes are in a normal human somatic cell?", "a": ["46"]}
+{"id": "sci22", "cat": "sci", "q": "Which blood type is known as the universal donor?", "a": ["O negative", "O-", "O neg"]}
+{"id": "sci23", "cat": "sci", "q": "What is the longest bone in the human body?", "a": ["femur"]}
+{"id": "sci24", "cat": "sci", "q": "What pigment makes plants green?", "a": ["chlorophyll"]}
+{"id": "sci25", "cat": "sci", "q": "Who discovered penicillin?", "a": ["Fleming"]}
+{"id": "sci26", "cat": "sci", "q": "Who proposed a heliocentric model of the solar system in the 16th century?", "a": ["Copernicus"]}
+{"id": "sci27", "cat": "sci", "q": "What is the chemical formula of methane?", "a": ["CH4"]}
+{"id": "sci28", "cat": "sci", "q": "What is absolute zero in degrees Celsius?", "a": ["-273.15", "-273", "273.15"]}
+{"id": "sci29", "cat": "sci", "q": "What is the boiling point of water at sea level in degrees Fahrenheit?", "a": ["212"]}
+{"id": "sci30", "cat": "sci", "q": "Which subatomic particle in the nucleus has no electric charge?", "a": ["neutron"]}
+{"id": "sci31", "cat": "sci", "q": "Which scientist formulated the three laws of planetary motion?", "a": ["Kepler"]}
+{"id": "sci32", "cat": "sci", "q": "What is the name of the force that opposes motion between two surfaces in contact?", "a": ["friction"]}
+{"id": "sci33", "cat": "sci", "q": "What is the hardest naturally occurring mineral?", "a": ["diamond"]}
+{"id": "sci34", "cat": "sci", "q": "Which gland produces insulin?", "a": ["pancreas"]}
+{"id": "hist00", "cat": "hist", "q": "In which year did the Battle of Hastings take place?", "a": ["1066"]}
+{"id": "hist01", "cat": "hist", "q": "In which year did the storming of the Bastille take place?", "a": ["1789"]}
+{"id": "hist02", "cat": "hist", "q": "In which year was the Magna Carta sealed?", "a": ["1215"]}
+{"id": "hist03", "cat": "hist", "q": "In which year did Constantinople fall to the Ottoman Empire?", "a": ["1453"]}
+{"id": "hist04", "cat": "hist", "q": "In which year did the Berlin Wall fall?", "a": ["1989"]}
+{"id": "hist05", "cat": "hist", "q": "In which year did Apollo 11 land on the Moon?", "a": ["1969"]}
+{"id": "hist06", "cat": "hist", "q": "In which year did the First World War begin?", "a": ["1914"]}
+{"id": "hist07", "cat": "hist", "q": "Who was the first Roman emperor?", "a": ["Augustus", "Octavian"]}
+{"id": "hist08", "cat": "hist", "q": "Who founded the Mongol Empire?", "a": ["Genghis Khan", "Chinggis Khan", "Temujin"]}
+{"id": "hist09", "cat": "hist", "q": "Which British prime minister was nicknamed the Iron Lady?", "a": ["Thatcher"]}
+{"id": "hist10", "cat": "hist", "q": "Who co-wrote The Communist Manifesto with Friedrich Engels?", "a": ["Marx"]}
+{"id": "hist11", "cat": "hist", "q": "Who painted the ceiling of the Sistine Chapel?", "a": ["Michelangelo"]}
+{"id": "hist12", "cat": "hist", "q": "Who painted Guernica?", "a": ["Picasso"]}
+{"id": "hist13", "cat": "hist", "q": "Who sculpted The Thinker?", "a": ["Rodin"]}
+{"id": "hist14", "cat": "hist", "q": "Who composed The Magic Flute?", "a": ["Mozart"]}
+{"id": "hist15", "cat": "hist", "q": "Who composed The Rite of Spring?", "a": ["Stravinsky"]}
+{"id": "hist16", "cat": "hist", "q": "Who composed The Four Seasons?", "a": ["Vivaldi"]}
+{"id": "hist17", "cat": "hist", "q": "Which ancient wonder stood in the harbour of Rhodes?", "a": ["Colossus"]}
+{"id": "hist18", "cat": "hist", "q": "Who was the first person to reach the South Pole?", "a": ["Amundsen"]}
+{"id": "hist19", "cat": "hist", "q": "Which empire built Machu Picchu?", "a": ["Inca", "Incan"]}
+{"id": "hist20", "cat": "hist", "q": "Who was the last pharaoh of Ptolemaic Egypt?", "a": ["Cleopatra"]}
+{"id": "hist21", "cat": "hist", "q": "Who invented the movable-type printing press in Europe around 1440?", "a": ["Gutenberg"]}
+{"id": "hist22", "cat": "hist", "q": "Which treaty ended the First World War with Germany in 1919?", "a": ["Versailles"]}
+{"id": "hist23", "cat": "hist", "q": "Who was the first woman to win a Nobel Prize?", "a": ["Marie Curie", "Curie"]}
+{"id": "hist24", "cat": "hist", "q": "Who led the Soviet Union during the Second World War?", "a": ["Stalin"]}
+{"id": "lit00", "cat": "lit", "q": "Who wrote The Master and Margarita?", "a": ["Bulgakov"]}
+{"id": "lit01", "cat": "lit", "q": "Who wrote One Hundred Years of Solitude?", "a": ["Garcia Marquez", "Marquez"]}
+{"id": "lit02", "cat": "lit", "q": "Who wrote Crime and Punishment?", "a": ["Dostoevsky", "Dostoyevsky"]}
+{"id": "lit03", "cat": "lit", "q": "Who wrote Moby-Dick?", "a": ["Melville"]}
+{"id": "lit04", "cat": "lit", "q": "Who wrote The Divine Comedy?", "a": ["Dante"]}
+{"id": "lit05", "cat": "lit", "q": "Who wrote Don Quixote?", "a": ["Cervantes"]}
+{"id": "lit06", "cat": "lit", "q": "Who wrote The Trial, the novel about Josef K.?", "a": ["Kafka"]}
+{"id": "lit07", "cat": "lit", "q": "Who wrote the 1922 novel Ulysses?", "a": ["Joyce"]}
+{"id": "lit08", "cat": "lit", "q": "Who wrote Things Fall Apart?", "a": ["Achebe"]}
+{"id": "lit09", "cat": "lit", "q": "Who wrote The Tale of Genji?", "a": ["Murasaki"]}
+{"id": "lit10", "cat": "lit", "q": "Who wrote The Canterbury Tales?", "a": ["Chaucer"]}
+{"id": "lit11", "cat": "lit", "q": "Who wrote Madame Bovary?", "a": ["Flaubert"]}
+{"id": "lit12", "cat": "lit", "q": "Who wrote The Name of the Rose?", "a": ["Eco"]}
+{"id": "lit13", "cat": "lit", "q": "Who wrote Brave New World?", "a": ["Huxley"]}
+{"id": "lit14", "cat": "lit", "q": "Who wrote Frankenstein?", "a": ["Mary Shelley", "Shelley"]}
+{"id": "lit15", "cat": "lit", "q": "Who wrote Dune?", "a": ["Frank Herbert", "Herbert"]}
+{"id": "lit16", "cat": "lit", "q": "Who wrote Neuromancer?", "a": ["Gibson"]}
+{"id": "lit17", "cat": "lit", "q": "Who wrote the Foundation series of novels?", "a": ["Asimov"]}
+{"id": "lit18", "cat": "lit", "q": "Who wrote The Brothers Karamazov?", "a": ["Dostoevsky", "Dostoyevsky"]}
+{"id": "lit19", "cat": "lit", "q": "Who wrote Anna Karenina?", "a": ["Tolstoy"]}
+{"id": "lit20", "cat": "lit", "q": "Who wrote Wuthering Heights?", "a": ["Emily Bronte", "Bronte"]}
+{"id": "lit21", "cat": "lit", "q": "Who wrote The Little Prince?", "a": ["Saint-Exupery", "Exupery"]}
+{"id": "lit22", "cat": "lit", "q": "Who wrote Waiting for Godot?", "a": ["Beckett"]}
+{"id": "lit23", "cat": "lit", "q": "Who wrote Leaves of Grass?", "a": ["Whitman"]}
+{"id": "lit24", "cat": "lit", "q": "Who wrote The Metamorphosis, in which Gregor Samsa turns into an insect?", "a": ["Kafka"]}
+{"id": "math00", "cat": "math", "q": "What is 7 factorial?", "a": ["5040"]}
+{"id": "math01", "cat": "math", "q": "What is 2 to the power of 12?", "a": ["4096"]}
+{"id": "math02", "cat": "math", "q": "What is the square root of 169?", "a": ["13"]}
+{"id": "math03", "cat": "math", "q": "How many edges does a cube have?", "a": ["12", "twelve"]}
+{"id": "math04", "cat": "math", "q": "How many faces does an icosahedron have?", "a": ["20", "twenty"]}
+{"id": "math05", "cat": "math", "q": "What is the sum of the interior angles of a hexagon, in degrees?", "a": ["720"]}
+{"id": "math06", "cat": "math", "q": "What is the derivative of sin(x)?", "a": ["cos(x)", "cos x", "cosx", "cos"]}
+{"id": "math07", "cat": "math", "q": "What is the integral of 1/x with respect to x?", "a": ["ln", "log"]}
+{"id": "math08", "cat": "math", "q": "Who proved Fermat's Last Theorem?", "a": ["Wiles"]}
+{"id": "math09", "cat": "math", "q": "What is the smallest prime number greater than 100?", "a": ["101"]}
+{"id": "math10", "cat": "math", "q": "What is the base-2 logarithm of 1024?", "a": ["10", "ten"]}
+{"id": "math11", "cat": "math", "q": "What is the name of a polygon with eight sides?", "a": ["octagon"]}
+{"id": "math12", "cat": "math", "q": "What is 15 percent of 200?", "a": ["30"]}
+{"id": "math13", "cat": "math", "q": "What is the next number in the Fibonacci sequence 1, 1, 2, 3, 5, 8, 13?", "a": ["21"]}
+{"id": "math14", "cat": "math", "q": "What is the binary representation of the decimal number 10?", "a": ["1010"]}
+{"id": "code00", "cat": "code", "q": "Which Python keyword defines an anonymous function?", "a": ["lambda"]}
+{"id": "code01", "cat": "code", "q": "Which Python list method adds one element to the end of a list?", "a": ["append"]}
+{"id": "code02", "cat": "code", "q": "Which Python standard-library module provides regular expressions?", "a": ["re"]}
+{"id": "code03", "cat": "code", "q": "Which JavaScript keyword declares a block-scoped constant?", "a": ["const"]}
+{"id": "code04", "cat": "code", "q": "Which JavaScript function parses a JSON string into an object?", "a": ["JSON.parse", "parse"]}
+{"id": "code05", "cat": "code", "q": "Which C standard-library function allocates memory on the heap?", "a": ["malloc"]}
+{"id": "code06", "cat": "code", "q": "Which C standard-library function frees heap memory?", "a": ["free"]}
+{"id": "code07", "cat": "code", "q": "Which SQL clause filters rows before grouping?", "a": ["WHERE"]}
+{"id": "code08", "cat": "code", "q": "Which SQL clause filters groups after GROUP BY?", "a": ["HAVING"]}
+{"id": "code09", "cat": "code", "q": "Which git command creates a local copy of a remote repository?", "a": ["clone"]}
+{"id": "code10", "cat": "code", "q": "Which Linux command changes file permissions?", "a": ["chmod"]}
+{"id": "code11", "cat": "code", "q": "Which Linux command changes the owner of a file?", "a": ["chown"]}
+{"id": "code12", "cat": "code", "q": "Which HTTP status code means Not Found?", "a": ["404"]}
+{"id": "code13", "cat": "code", "q": "Which HTTP status code means Too Many Requests?", "a": ["429"]}
+{"id": "code14", "cat": "code", "q": "What is the default TCP port for HTTPS?", "a": ["443"]}
+{"id": "code15", "cat": "code", "q": "What is the default TCP port for SSH?", "a": ["22"]}
+{"id": "code16", "cat": "code", "q": "What is the name of Rust's build tool and package manager?", "a": ["cargo"]}
+{"id": "code17", "cat": "code", "q": "Which keyword starts a goroutine in Go?", "a": ["go"]}
+{"id": "code18", "cat": "code", "q": "What is the time complexity of binary search on a sorted array?", "a": ["O(log n)", "log n", "logn", "log(n)"]}
+{"id": "code19", "cat": "code", "q": "Which data structure follows last-in, first-out order?", "a": ["stack"]}
+{"id": "code20", "cat": "code", "q": "Which NumPy function creates an array filled with zeros?", "a": ["zeros", "np.zeros", "numpy.zeros"]}
+{"id": "code21", "cat": "code", "q": "Which Python built-in returns the number of items in a container?", "a": ["len"]}
+{"id": "code22", "cat": "code", "q": "Which Unix command searches text for lines matching a pattern?", "a": ["grep"]}
+{"id": "code23", "cat": "code", "q": "In C, which header declares printf?", "a": ["stdio.h", "stdio"]}
+{"id": "code24", "cat": "code", "q": "Which Python keyword is used to create a generator by yielding values?", "a": ["yield"]}
+{"id": "cad00", "cat": "cad", "q": "In OpenSCAD, which operation subtracts the second and later shapes from the first?", "a": ["difference"]}
+{"id": "cad01", "cat": "cad", "q": "In OpenSCAD, which operation keeps only the volume shared by all children?", "a": ["intersection"]}
+{"id": "cad02", "cat": "cad", "q": "In OpenSCAD, which module extrudes a 2D shape along a straight line?", "a": ["linear_extrude"]}
+{"id": "cad03", "cat": "cad", "q": "In OpenSCAD, which module sweeps a 2D shape around the Z axis to make a solid?", "a": ["rotate_extrude"]}
+{"id": "cad04", "cat": "cad", "q": "In CadQuery, which method rounds selected edges?", "a": ["fillet"]}
+{"id": "cad05", "cat": "cad", "q": "In CadQuery, which method bevels selected edges?", "a": ["chamfer"]}
+{"id": "cad06", "cat": "cad", "q": "In CadQuery, which class do you usually start a model from?", "a": ["Workplane"]}
+{"id": "cad07", "cat": "cad", "q": "Which CAD exchange format is standardised as ISO 10303?", "a": ["STEP"]}
+{"id": "cad08", "cat": "cad", "q": "Which open-source geometry kernel do CadQuery and FreeCAD build on?", "a": ["OpenCASCADE", "Open CASCADE", "OCCT", "OCC"]}
+{"id": "cad09", "cat": "cad", "q": "Which G-code command performs a linear move at the feed rate?", "a": ["G1", "G01"]}
+{"id": "cad10", "cat": "cad", "q": "Which G-code command homes all axes on most 3D printers?", "a": ["G28"]}
+{"id": "cad11", "cat": "cad", "q": "What is the most common nozzle diameter on FDM 3D printers, in millimetres?", "a": ["0.4"]}
+{"id": "cad12", "cat": "cad", "q": "Which 3D-printing filament is made from plant starch such as corn?", "a": ["PLA"]}
+{"id": "cad13", "cat": "cad", "q": "In FreeCAD, which workbench builds parametric solids from sketches with pads and pockets?", "a": ["PartDesign", "Part Design"]}
+{"id": "cad14", "cat": "cad", "q": "What does the CAD term 'draft angle' help with in injection moulding: ejecting the part or cooling it?", "a": ["ejecting", "eject", "ejection"]}
+{"id": "misc00", "cat": "misc", "q": "What is the currency of Switzerland?", "a": ["franc"]}
+{"id": "misc01", "cat": "misc", "q": "What is the currency of South Africa?", "a": ["rand"]}
+{"id": "misc02", "cat": "misc", "q": "What is the currency of Poland?", "a": ["zloty"]}
+{"id": "misc03", "cat": "misc", "q": "How many squares are on a chessboard?", "a": ["64"]}
+{"id": "misc04", "cat": "misc", "q": "Which chess piece moves in an L shape?", "a": ["knight"]}
+{"id": "misc05", "cat": "misc", "q": "What is the smallest country in the world by area?", "a": ["Vatican"]}
+{"id": "misc06", "cat": "misc", "q": "What is the fastest land animal?", "a": ["cheetah"]}
+{"id": "misc07", "cat": "misc", "q": "Which gemstone is the red variety of corundum?", "a": ["ruby"]}
+{"id": "misc08", "cat": "misc", "q": "Which gemstone is the blue variety of corundum?", "a": ["sapphire"]}
+{"id": "misc09", "cat": "misc", "q": "What is the main ingredient of guacamole?", "a": ["avocado"]}
+{"id": "misc10", "cat": "misc", "q": "Who created the Linux kernel?", "a": ["Torvalds"]}
+{"id": "misc11", "cat": "misc", "q": "Who created the Python programming language?", "a": ["van Rossum", "Guido"]}
+{"id": "misc12", "cat": "misc", "q": "Who invented the World Wide Web?", "a": ["Berners-Lee"]}
+{"id": "misc13", "cat": "misc", "q": "Which Italian city is built on a lagoon and famous for its canals?", "a": ["Venice"]}
+{"id": "misc14", "cat": "misc", "q": "How many players does a football (soccer) team have on the field?", "a": ["11", "eleven"]}
+{"id": "misc15", "cat": "misc", "q": "Which instrument has 88 keys in its standard modern form?", "a": ["piano"]}
+{"id": "misc16", "cat": "misc", "q": "What is the Japanese art of folding paper called?", "a": ["origami"]}
+{"id": "misc17", "cat": "misc", "q": "Which language has the most native speakers?", "a": ["Mandarin", "Chinese"]}
+{"id": "misc18", "cat": "misc", "q": "What is the largest species of shark?", "a": ["whale shark"]}
+{"id": "misc19", "cat": "misc", "q": "What is the name of the galaxy that contains our Solar System?", "a": ["Milky Way"]}

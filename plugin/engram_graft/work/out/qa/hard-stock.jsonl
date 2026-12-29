@@ -1,0 +1,206 @@
+{"id": "hcap00", "cat": "hcap", "ans": "Nuuk", "ok": true}
+{"id": "hcap01", "cat": "hcap", "ans": "Tórshavn", "ok": true}
+{"id": "hcap02", "cat": "hcap", "ans": "Hamilton", "ok": true}
+{"id": "hcap03", "cat": "hcap", "ans": "Nuku'alofa", "ok": true}
+{"id": "hcap04", "cat": "hcap", "ans": "Port Vila", "ok": true}
+{"id": "hcap05", "cat": "hcap", "ans": "Tarawa", "ok": true}
+{"id": "hcap06", "cat": "hcap", "ans": "Ngerulmud", "ok": true}
+{"id": "hcap07", "cat": "hcap", "ans": "Gitega", "ok": true}
+{"id": "hcap08", "cat": "hcap", "ans": "Malabo", "ok": true}
+{"id": "hcap09", "cat": "hcap", "ans": "Moroni", "ok": true}
+{"id": "hcap10", "cat": "hcap", "ans": "Maseru", "ok": true}
+{"id": "hcap11", "cat": "hcap", "ans": "Mbabane", "ok": true}
+{"id": "hcap12", "cat": "hcap", "ans": "Bissau", "ok": true}
+{"id": "hcap13", "cat": "hcap", "ans": "Freetown", "ok": true}
+{"id": "hcap14", "cat": "hcap", "ans": "Monrovia", "ok": true}
+{"id": "hcap15", "cat": "hcap", "ans": "Lomé", "ok": true}
+{"id": "hcap16", "cat": "hcap", "ans": "Porto-Novo", "ok": true}
+{"id": "hcap17", "cat": "hcap", "ans": "Libreville", "ok": true}
+{"id": "hcap18", "cat": "hcap", "ans": "Bangui", "ok": true}
+{"id": "hcap19", "cat": "hcap", "ans": "Juba", "ok": true}
+{"id": "hcap20", "cat": "hcap", "ans": "Nouakchott", "ok": true}
+{"id": "hcap21", "cat": "hcap", "ans": "Belmopan", "ok": true}
+{"id": "hcap22", "cat": "hcap", "ans": "Castries", "ok": true}
+{"id": "hcap23", "cat": "hcap", "ans": "St. George's", "ok": true}
+{"id": "hcap24", "cat": "hcap", "ans": "Bridgetown", "ok": true}
+{"id": "hcap25", "cat": "hcap", "ans": "Roseau", "ok": true}
+{"id": "hcap26", "cat": "hcap", "ans": "Saint John's", "ok": true}
+{"id": "hcap27", "cat": "hcap", "ans": "Apia", "ok": true}
+{"id": "hcap28", "cat": "hcap", "ans": "Funafuti", "ok": true}
+{"id": "hcap29", "cat": "hcap", "ans": "Honiara", "ok": true}
+{"id": "hcap30", "cat": "hcap", "ans": "Dili", "ok": true}
+{"id": "hcap31", "cat": "hcap", "ans": "Malé", "ok": true}
+{"id": "hcap32", "cat": "hcap", "ans": "Djibouti", "ok": true}
+{"id": "hcap33", "cat": "hcap", "ans": "Sucre", "ok": false}
+{"id": "hsub00", "cat": "hsub", "ans": "Thiruvananthapuram", "ok": true}
+{"id": "hsub01", "cat": "hsub", "ans": "Bengaluru", "ok": true}
+{"id": "hsub02", "cat": "hsub", "ans": "Jaipur", "ok": true}
+{"id": "hsub03", "cat": "hsub", "ans": "Chandigarh", "ok": true}
+{"id": "hsub04", "cat": "hsub", "ans": "Salvador", "ok": true}
+{"id": "hsub05", "cat": "hsub", "ans": "Kazan", "ok": true}
+{"id": "hsub06", "cat": "hsub", "ans": "Santiago de Compostela", "ok": true}
+{"id": "hsub07", "cat": "hsub", "ans": "Seville", "ok": true}
+{"id": "hsub08", "cat": "hsub", "ans": "Dresden", "ok": true}
+{"id": "hsub09", "cat": "hsub", "ans": "Hanover", "ok": true}
+{"id": "hsub10", "cat": "hsub", "ans": "Sion", "ok": true}
+{"id": "hsub11", "cat": "hsub", "ans": "Regina", "ok": true}
+{"id": "hsub12", "cat": "hsub", "ans": "Winnipeg", "ok": true}
+{"id": "hsub13", "cat": "hsub", "ans": "Halifax", "ok": true}
+{"id": "hsub14", "cat": "hsub", "ans": "Edmonton", "ok": true}
+{"id": "hsub15", "cat": "hsub", "ans": "Hobart", "ok": true}
+{"id": "hsub16", "cat": "hsub", "ans": "Perth", "ok": true}
+{"id": "hsub17", "cat": "hsub", "ans": "Darwin", "ok": true}
+{"id": "hsub18", "cat": "hsub", "ans": "Pierre", "ok": true}
+{"id": "hsub19", "cat": "hsub", "ans": "Bismarck", "ok": true}
+{"id": "hsub20", "cat": "hsub", "ans": "Frankfort", "ok": true}
+{"id": "hsub21", "cat": "hsub", "ans": "Salem", "ok": true}
+{"id": "hsub22", "cat": "hsub", "ans": "Olympia", "ok": true}
+{"id": "hsub23", "cat": "hsub", "ans": "Boise", "ok": true}
+{"id": "hsub24", "cat": "hsub", "ans": "Cheyenne", "ok": true}
+{"id": "hsub25", "cat": "hsub", "ans": "Guadalajara", "ok": true}
+{"id": "hsub26", "cat": "hsub", "ans": "Merida", "ok": true}
+{"id": "hsub27", "cat": "hsub", "ans": "Chengdu", "ok": true}
+{"id": "hsub28", "cat": "hsub", "ans": "Kunming", "ok": true}
+{"id": "hsub29", "cat": "hsub", "ans": "Wuhan", "ok": true}
+{"id": "hsub30", "cat": "hsub", "ans": "Cagliari", "ok": true}
+{"id": "hsub31", "cat": "hsub", "ans": "Turin", "ok": true}
+{"id": "hsub32", "cat": "hsub", "ans": "Rennes", "ok": true}
+{"id": "hyear00", "cat": "hyear", "ans": "1648", "ok": true}
+{"id": "hyear01", "cat": "hyear", "ans": "1555", "ok": true}
+{"id": "hyear02", "cat": "hyear", "ans": "1598", "ok": true}
+{"id": "hyear03", "cat": "hyear", "ans": "1571", "ok": true}
+{"id": "hyear04", "cat": "hyear", "ans": "1415", "ok": true}
+{"id": "hyear05", "cat": "hyear", "ans": "1494", "ok": true}
+{"id": "hyear06", "cat": "hyear", "ans": "1869", "ok": true}
+{"id": "hyear07", "cat": "hyear", "ans": "1868", "ok": true}
+{"id": "hyear08", "cat": "hyear", "ans": "732", "ok": true}
+{"id": "hyear09", "cat": "hyear", "ans": "1071", "ok": true}
+{"id": "hyear10", "cat": "hyear", "ans": "1314", "ok": true}
+{"id": "hyear11", "cat": "hyear", "ans": "1757", "ok": true}
+{"id": "hyear12", "cat": "hyear", "ans": "1805", "ok": true}
+{"id": "hyear13", "cat": "hyear", "ans": "1986", "ok": true}
+{"id": "hyear14", "cat": "hyear", "ans": "1908", "ok": true}
+{"id": "hyear15", "cat": "hyear", "ans": "1883", "ok": true}
+{"id": "hyear16", "cat": "hyear", "ans": "1666", "ok": true}
+{"id": "hyear17", "cat": "hyear", "ans": "1842", "ok": true}
+{"id": "hyear18", "cat": "hyear", "ans": "1942", "ok": true}
+{"id": "hyear19", "cat": "hyear", "ans": "1957", "ok": true}
+{"id": "hyear20", "cat": "hyear", "ans": "1953", "ok": true}
+{"id": "hyear21", "cat": "hyear", "ans": "1799", "ok": true}
+{"id": "hyear22", "cat": "hyear", "ans": "1859", "ok": true}
+{"id": "hyear23", "cat": "hyear", "ans": "1687", "ok": true}
+{"id": "hyear24", "cat": "hyear", "ans": "1543", "ok": true}
+{"id": "hyear25", "cat": "hyear", "ans": "1755", "ok": true}
+{"id": "hyear26", "cat": "hyear", "ans": "537", "ok": true}
+{"id": "hyear27", "cat": "hyear", "ans": "490 BC", "ok": true}
+{"id": "hyear28", "cat": "hyear", "ans": "31 BC", "ok": true}
+{"id": "hyear29", "cat": "hyear", "ans": "1815", "ok": true}
+{"id": "hchem00", "cat": "hchem", "ans": "83", "ok": true}
+{"id": "hchem01", "cat": "hchem", "ans": "40", "ok": true}
+{"id": "hchem02", "cat": "hchem", "ans": "27", "ok": true}
+{"id": "hchem03", "cat": "hchem", "ans": "53", "ok": true}
+{"id": "hchem04", "cat": "hchem", "ans": "54", "ok": true}
+{"id": "hchem05", "cat": "hchem", "ans": "78", "ok": true}
+{"id": "hchem06", "cat": "hchem", "ans": "22", "ok": true}
+{"id": "hchem07", "cat": "hchem", "ans": "47", "ok": true}
+{"id": "hchem08", "cat": "hchem", "ans": "82", "ok": true}
+{"id": "hchem09", "cat": "hchem", "ans": "50", "ok": true}
+{"id": "hchem10", "cat": "hchem", "ans": "Rubidium", "ok": true}
+{"id": "hchem11", "cat": "hchem", "ans": "Cesium", "ok": true}
+{"id": "hchem12", "cat": "hchem", "ans": "Gadolinium", "ok": true}
+{"id": "hchem13", "cat": "hchem", "ans": "Tantalum", "ok": true}
+{"id": "hchem14", "cat": "hchem", "ans": "Rhodium", "ok": true}
+{"id": "hchem15", "cat": "hchem", "ans": "Tellurium", "ok": true}
+{"id": "hchem16", "cat": "hchem", "ans": "Selenium", "ok": true}
+{"id": "hchem17", "cat": "hchem", "ans": "Gallium", "ok": true}
+{"id": "hchem18", "cat": "hchem", "ans": "Yttrium", "ok": true}
+{"id": "hchem19", "cat": "hchem", "ans": "Europium", "ok": true}
+{"id": "hchem20", "cat": "hchem", "ans": "Thorium", "ok": true}
+{"id": "hchem21", "cat": "hchem", "ans": "Plutonium", "ok": true}
+{"id": "hchem22", "cat": "hchem", "ans": "Vanadium", "ok": true}
+{"id": "hchem23", "cat": "hchem", "ans": "Iridium", "ok": true}
+{"id": "hchem24", "cat": "hchem", "ans": "Osmium", "ok": true}
+{"id": "hchem25", "cat": "hchem", "ans": "Gold", "ok": false}
+{"id": "hlit00", "cat": "hlit", "ans": "Giuseppe Tomasi di Lampedusa", "ok": true}
+{"id": "hlit01", "cat": "hlit", "ans": "Juan Rulfo", "ok": true}
+{"id": "hlit02", "cat": "hlit", "ans": "Jaroslav Hašek", "ok": true}
+{"id": "hlit03", "cat": "hlit", "ans": "Nikolai Gogol", "ok": true}
+{"id": "hlit04", "cat": "hlit", "ans": "Ivan Goncharov", "ok": true}
+{"id": "hlit05", "cat": "hlit", "ans": "Günter Grass", "ok": true}
+{"id": "hlit06", "cat": "hlit", "ans": "Thomas Mann", "ok": true}
+{"id": "hlit07", "cat": "hlit", "ans": "Robert Musil", "ok": true}
+{"id": "hlit08", "cat": "hlit", "ans": "Boris Pasternak", "ok": true}
+{"id": "hlit09", "cat": "hlit", "ans": "Ivan Turgenev", "ok": true}
+{"id": "hlit10", "cat": "hlit", "ans": "Stendhal", "ok": true}
+{"id": "hlit11", "cat": "hlit", "ans": "Émile Zola", "ok": true}
+{"id": "hlit12", "cat": "hlit", "ans": "François Rabelais", "ok": true}
+{"id": "hlit13", "cat": "hlit", "ans": "Giovanni Boccaccio", "ok": true}
+{"id": "hlit14", "cat": "hlit", "ans": "Edmund Spenser", "ok": true}
+{"id": "hlit15", "cat": "hlit", "ans": "Laurence Sterne", "ok": true}
+{"id": "hlit16", "cat": "hlit", "ans": "George Eliot", "ok": true}
+{"id": "hlit17", "cat": "hlit", "ans": "Wilkie Collins", "ok": true}
+{"id": "hlit18", "cat": "hlit", "ans": "Natsume Soseki", "ok": true}
+{"id": "hlit19", "cat": "hlit", "ans": "Yasunari Kawabata", "ok": true}
+{"id": "hlit20", "cat": "hlit", "ans": "Wu Cheng'en", "ok": true}
+{"id": "hlit21", "cat": "hlit", "ans": "Cao Xueqin", "ok": true}
+{"id": "hlit22", "cat": "hlit", "ans": "Rabindranath Tagore", "ok": true}
+{"id": "hlit23", "cat": "hlit", "ans": "Salman Rushdie", "ok": true}
+{"id": "hlit24", "cat": "hlit", "ans": "Kazuo Ishiguro", "ok": true}
+{"id": "hlit25", "cat": "hlit", "ans": "José Saramago", "ok": true}
+{"id": "hlit26", "cat": "hlit", "ans": "Fernando Pessoa", "ok": true}
+{"id": "hlit27", "cat": "hlit", "ans": "Jorge Luis Borges", "ok": true}
+{"id": "hlit28", "cat": "hlit", "ans": "Julio Cortázar", "ok": true}
+{"id": "hlit29", "cat": "hlit", "ans": "I don't know.", "ok": false}
+{"id": "hlit30", "cat": "hlit", "ans": "Stanislaw Lem", "ok": true}
+{"id": "hlit31", "cat": "hlit", "ans": "Arkady and Boris Strugatsky", "ok": true}
+{"id": "hlit32", "cat": "hlit", "ans": "Yevgeny Zamyatin", "ok": true}
+{"id": "hpeople00", "cat": "hpeople", "ans": "J.J. Thomson", "ok": true}
+{"id": "hpeople01", "cat": "hpeople", "ans": "James Chadwick", "ok": true}
+{"id": "hpeople02", "cat": "hpeople", "ans": "Ernest Rutherford", "ok": true}
+{"id": "hpeople03", "cat": "hpeople", "ans": "Werner Heisenberg", "ok": true}
+{"id": "hpeople04", "cat": "hpeople", "ans": "Wolfgang Pauli", "ok": true}
+{"id": "hpeople05", "cat": "hpeople", "ans": "Wilhelm Röntgen", "ok": true}
+{"id": "hpeople06", "cat": "hpeople", "ans": "Henri Becquerel", "ok": true}
+{"id": "hpeople07", "cat": "hpeople", "ans": "Friedrich Wöhler", "ok": true}
+{"id": "hpeople08", "cat": "hpeople", "ans": "Dmitri Mendeleev", "ok": true}
+{"id": "hpeople09", "cat": "hpeople", "ans": "August Kekulé", "ok": true}
+{"id": "hpeople10", "cat": "hpeople", "ans": "Jonas Salk", "ok": true}
+{"id": "hpeople11", "cat": "hpeople", "ans": "William Harvey", "ok": true}
+{"id": "hpeople12", "cat": "hpeople", "ans": "John Napier", "ok": true}
+{"id": "hpeople13", "cat": "hpeople", "ans": "Kurt Gödel", "ok": true}
+{"id": "hpeople14", "cat": "hpeople", "ans": "Dennis Ritchie", "ok": true}
+{"id": "hpeople15", "cat": "hpeople", "ans": "Bjarne Stroustrup", "ok": true}
+{"id": "hpeople16", "cat": "hpeople", "ans": "Larry Wall", "ok": true}
+{"id": "hpeople17", "cat": "hpeople", "ans": "Yukihiro Matsumoto", "ok": true}
+{"id": "hpeople18", "cat": "hpeople", "ans": "Brendan Eich", "ok": true}
+{"id": "hpeople19", "cat": "hpeople", "ans": "John McCarthy", "ok": true}
+{"id": "hpeople20", "cat": "hpeople", "ans": "John Backus", "ok": true}
+{"id": "hpeople21", "cat": "hpeople", "ans": "James Gosling", "ok": true}
+{"id": "hpeople22", "cat": "hpeople", "ans": "Rasmus Lerdorf", "ok": true}
+{"id": "hpeople23", "cat": "hpeople", "ans": "Donald Knuth", "ok": true}
+{"id": "hpeople24", "cat": "hpeople", "ans": "Richard Stallman", "ok": true}
+{"id": "hpeople25", "cat": "hpeople", "ans": "Bram Moolenaar", "ok": true}
+{"id": "hpeople26", "cat": "hpeople", "ans": "Tony Hoare", "ok": true}
+{"id": "hpeople27", "cat": "hpeople", "ans": "Rivest", "ok": true}
+{"id": "hplace00", "cat": "hplace", "ans": "The Volga", "ok": true}
+{"id": "hplace01", "cat": "hplace", "ans": "Algeria", "ok": true}
+{"id": "hplace02", "cat": "hplace", "ans": "Elbrus", "ok": true}
+{"id": "hplace03", "cat": "hplace", "ans": "Mount Kosciuszko", "ok": true}
+{"id": "hplace04", "cat": "hplace", "ans": "Yangtze River", "ok": true}
+{"id": "hplace05", "cat": "hplace", "ans": "Tagus", "ok": true}
+{"id": "hplace06", "cat": "hplace", "ans": "Vistula", "ok": true}
+{"id": "hplace07", "cat": "hplace", "ans": "Vltava", "ok": true}
+{"id": "hplace08", "cat": "hplace", "ans": "Arno", "ok": true}
+{"id": "hplace09", "cat": "hplace", "ans": "The River Liffey", "ok": true}
+{"id": "hplace10", "cat": "hplace", "ans": "Neva", "ok": true}
+{"id": "hplace11", "cat": "hplace", "ans": "Dnipro", "ok": true}
+{"id": "hplace12", "cat": "hplace", "ans": "Han River", "ok": true}
+{"id": "hplace13", "cat": "hplace", "ans": "Chao Phraya", "ok": true}
+{"id": "hplace14", "cat": "hplace", "ans": "Lake Titicaca", "ok": true}
+{"id": "hplace15", "cat": "hplace", "ans": "Kalahari", "ok": true}
+{"id": "hplace16", "cat": "hplace", "ans": "Atacama", "ok": true}
+{"id": "hplace17", "cat": "hplace", "ans": "The Øresund", "ok": true}
+{"id": "hplace18", "cat": "hplace", "ans": "Strait of Messina", "ok": true}
+{"id": "hplace19", "cat": "hplace", "ans": "Bass Strait", "ok": true}
+{"id": "hplace20", "cat": "hplace", "ans": "The Strait of Malacca", "ok": true}
+{"id": "hplace21", "cat": "hplace", "ans": "Angel Falls", "ok": true}
