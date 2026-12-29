@@ -162,6 +162,9 @@ here; what does reproduce is a small, real improvement in predicting text.
 
 ## Known limits
 
+- At alpha 1.0 a strongly gated token can be misread: in a proofreading test the model saw a space before two
+  periods and a capital "Can" that were not in the text (DEVLOG, "Phantom typos"). Stock, alpha 0.5 and the
+  shuffled-row control read them correctly. Do not use alpha 1.0 for proofreading or other character-exact work.
 - One card (tp 1). DFlash-2 works in its default chain mode; tree mode (`RADIANCE_MUSE_DRAFT_TREE=1`) is refused.
   With DFlash-2, greedy text can differ from the same setup without it: stock does that on this engine too.
 - The byte window of each sequence is kept per KV block (keyed by the block and its position), so prefix-cache

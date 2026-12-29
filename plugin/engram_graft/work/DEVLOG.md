@@ -368,3 +368,17 @@ hallucination in place of "I don't know"), and real costs (decode -3.6%, cold pr
   the control panel's Get-Plan batch and headroom. A request error now carries the server's reason.
   Tested on port 8791: 7,397-token prompt, 32K, Standard: both loads 32,768 tokens of KV room, 11.98 / 12.13 GiB,
   68 s in all. DFlash-2 through the page not run (it does not fit with the desktop on the 9070 XT).
+
+## 2026-12-29 Phantom typos at alpha 1 (confirmed)
+- Seen first in two A/B audit/review runs (compare/runs/20261229-145641, -152515): with the graft on, the model
+  reported three typos that are not in the text ("said ." and "got it ." with a space before the period, "You Can"),
+  both times, at the same three tokens. Each of those tokens has a gate of 0.59-0.60 (the maximum is 0.6); only 52 of
+  the text's 3,824 tokens gate that high.
+- phantom/ (run.sh, prompts.jsonl; not in the repo: the text is a novel chapter): the reviewed text, then one
+  question each: copy a named sentence exactly and say whether it has a space before its period (or a capital C in
+  "can"). 3 targets, 4 controls (same kind of sentence, gate 0), 1 general proofread. Greedy, low reasoning,
+  Standard decoding, 8K context.
+- Result: Engram 1.0 copies all 3 targets wrongly ("said .", "got it .", "You  Can") and answers space/space/capital;
+  all 4 controls right. Stock, alpha 0.5 and alpha 1.0 with shuffled rows (EG_SHUFFLE=1): all 7 right.
+  So the real rows at full strength change what the model reads at a strongly gated token. Proofreading and other
+  character-exact work should not use alpha 1.0; alpha 0.5 avoided it here but showed no benefit in Phase 5 either.
