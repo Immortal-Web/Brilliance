@@ -364,10 +364,152 @@ struct Model {
     MuseTaps         taps{};
     rad_kvgroup      kv_draft = 0;
 
+#ifdef MUSE_ENGRAM_GRAFT
+    /* The DeepSeek-V4.1 Layer-1 Engram graft (plugin/engram_graft), between layer 0 and layer 1. */
+    struct Graft {
+        bool       on = false;
+        rad_weight w_vk = 0, w_anchor = 0, w_norm_h = 0, w_norm_k = 0, w_gp = 0;
+        bool       stats = false;   /* engram-stats: the gate's fire rate in the bundle's stats lines */
+        rad_buf    b_meta = 0, b_rows = 0, b_e = 0, b_vk = 0, b_valid = 0, b_gates = 0;
+        rad_op     op_stage = 0, op_rows = 0, op_cast = 0, op_proj = 0, op_gate = 0, op_gstat = 0;
+    } eg{};
+#endif
+
     std::vector<Layer> layers;
 };
 
 static Model g_model[MAX_SLOTS];
+
+#ifdef MUSE_ENGRAM_GRAFT
+/* nxtlvltech's Muse-Glimmer-1.5-Engram-L1-Graft-V3: DeepSeek-V4.1's Layer-1 Engram memory, read
+ * through a causal UTF-8 bridge from Muse's own tokens, gated into the residual stream before layer 1
+ * (Layer1EngramGraftHook's pre-hook). The host half and the ops are plugin/engram_graft; here is only
+ * the wiring:
+ *
+ *   end of layer 0   the unfused junction (post-norm + add), so b_x is the whole residual
+ *   graft            engram_graft_stage -> engram_graft_rows (host) -> cast to the card ->
+ *                    gemm_nt with [w_val; w_key] -> engram_graft_gate (b_x in place)
+ *   layer 1          issues its own input norm from b_x
+ *
+ * Model options: `engram-graft: <bundle dir>` switches it on, `engram-alpha` scales the gate (1.0
+ * the adapter's own strength; 0 runs every op and adds nothing), `engram-stats` adds a host op after
+ * the gate that counts how often it fires (a test aid: one more host op a step). The device weights come from a
+ * weight sidecar (engram_graft.l1.*); norm_e is the rows op's, read from the bundle. The rows op's
+ * weight operand is an anchor: a second, host-placed view of the container's output_norm.weight,
+ * which puts that op on the host and is not read (plugin/engram_graft/eg_plugin.cpp, kRowsO). One
+ * card, no speculation: the window state is keyed by KV block and a tree verify would branch it. */
+constexpr int64_t kEgDe = 6144;
+
+static int declare_graft(RadBuilder* b, Model& m, const RadModelMeta* meta, const RadBuildCtx* ctx) {
+    const char* nm_out_norm = m.nm.f("output_norm.weight");
+    const char* dir = rad_param_gets(meta->options, meta->n_options, "engram-graft", "");
+    const double alpha = rad_param_getf(meta->options, meta->n_options, "engram-alpha", 1.0);
+    const bool stats = rad_param_geti(meta->options, meta->n_options, "engram-stats", 0) != 0;
+    if (!dir || !*dir) return RAD_OK;
+    const Geom& g = m.g;
+    if (g.world != 1) {
+        fprintf(stderr, "radiance: museglimmer_ktq: engram-graft serves one card (tp 1); this serve "
+                        "has %d\n", g.world);
+        return RAD_E_UNSUPPORTED;
+    }
+    if (ctx->max_spec > 0) {
+        fprintf(stderr, "radiance: museglimmer_ktq: engram-graft runs without speculation "
+                        "(num-speculative-tokens: 0); this serve drafts %d\n", ctx->max_spec);
+        return RAD_E_UNSUPPORTED;
+    }
+    if (g.n_layer < 2 || m.layers.size() < 2) return RAD_E_UNSUPPORTED;
+    const int64_t n = g.n_embd, T = g.max_tok;
+    const int64_t bs = rad_kv_block_size(b, m.kv_full);
+    if (bs <= 0) {
+        fprintf(stderr, "radiance: museglimmer_ktq: engram-graft: the full-context KV group has no "
+                        "block size\n");
+        return RAD_E_STATE;
+    }
+    Model::Graft& e = m.eg;
+    e.w_vk     = decl_w(b, "engram_graft.l1.w_vk", RAD_BF16, { 2 * n, kEgDe }, RAD_ACCESS_PER_TOKEN,
+                        RAD_SHARD_NONE, grp_model());
+    e.w_anchor = decl_view(b, "engram_graft.anchor", nm_out_norm, nullptr, RAD_BF16, { n },
+                           RAD_ACCESS_PER_TOKEN, RAD_SHARD_NONE, grp_model());
+    e.w_norm_h = decl_w(b, "engram_graft.l1.norm_h", RAD_F32, { n }, RAD_ACCESS_PER_TOKEN,
+                        RAD_SHARD_NONE, grp_model());
+    e.w_norm_k = decl_w(b, "engram_graft.l1.norm_k", RAD_F32, { n }, RAD_ACCESS_PER_TOKEN,
+                        RAD_SHARD_NONE, grp_model());
+    e.w_gp     = decl_w(b, "engram_graft.l1.gate", RAD_F32, { 4 }, RAD_ACCESS_PER_TOKEN,
+                        RAD_SHARD_NONE, grp_model());
+    if (!e.w_vk || !e.w_anchor || !e.w_norm_h || !e.w_norm_k || !e.w_gp) return RAD_E_NOTFOUND;
+    /* meta and rows live in the host arena: the stage writes meta over the link, the host rows op
+     * reads it and writes rows, the cast brings rows onto the card. */
+    e.b_meta = decl_b(b, "eg_meta", RAD_I32, { T, 5 }, RAD_BUF_TRANSIENT, RAD_DOMAIN_HOST);
+    e.b_rows = decl_b(b, "eg_rows", RAD_BF16, { T, kEgDe }, RAD_BUF_TRANSIENT, RAD_DOMAIN_HOST);
+    e.b_e    = decl_b(b, "eg_e", RAD_BF16, { T, kEgDe });
+    e.b_vk   = decl_b(b, "eg_vk", RAD_BF16, { T, 2 * n });
+    if (stats) {
+        e.b_valid = decl_b(b, "eg_valid", RAD_I32, { T }, RAD_BUF_TRANSIENT, RAD_DOMAIN_HOST);
+        e.b_gates = decl_b(b, "eg_gates", RAD_F32, { T }, RAD_BUF_TRANSIENT, RAD_DOMAIN_HOST);
+    }
+    e.op_stage = rw(b, RAD_OP(b, "engram_graft_stage",
+                              RAD_PARAMS(RAD_RANGE("M", 1, T), RAD_INT("block_size", bs)),
+                              RAD_NOWEIGHTS),
+                    {}, { e.b_meta });
+    const rad_op rows = RAD_OP(b, "engram_graft_rows",
+                               RAD_PARAMS(RAD_RANGE("M", 1, T), RAD_INT("n", kEgDe),
+                                          RAD_INT("block_size", bs), RAD_F64("eps", 1e-5),
+                                          RAD_STR("bundle", dir)),
+                               RAD_WEIGHTS(e.w_anchor));
+    e.op_rows = stats ? rw(b, rows, { e.b_meta }, { e.b_rows, e.b_valid })
+                      : rw(b, rows, { e.b_meta }, { e.b_rows });
+    e.op_cast = rw(b, RAD_OP(b, "cast",
+                             RAD_PARAMS(RAD_RANGE("M", 1, T), RAD_INT("n", kEgDe),
+                                        RAD_STR("from", "bf16"), RAD_STR("to", "bf16")),
+                             RAD_NOWEIGHTS),
+                   { e.b_rows }, { e.b_e });
+    e.op_proj = rw(b, RAD_OP(b, "gemm_nt",
+                             RAD_PARAMS(RAD_RANGE("M", 1, T), RAD_INT("N", 2 * n), RAD_INT("K", kEgDe),
+                                        RAD_STR("dtype", "bf16")),
+                             RAD_WEIGHTS(e.w_vk)),
+                   { e.b_e }, { e.b_vk });
+    const rad_op gate = RAD_OP(b, "engram_graft_gate",
+                               RAD_PARAMS(RAD_RANGE("M", 1, T), RAD_INT("n", n), RAD_F64("alpha", alpha),
+                                          RAD_F64("eps", 1e-5)),
+                               RAD_WEIGHTS(e.w_norm_h, e.w_norm_k, e.w_gp));
+    e.op_gate = stats ? rw(b, gate, { m.b_x, e.b_vk }, { m.b_x, e.b_gates })
+                      : rw(b, gate, { m.b_x, e.b_vk }, { m.b_x });
+    if (!e.op_stage || !e.op_rows || !e.op_cast || !e.op_proj || !e.op_gate) return RAD_E_NOKERNEL;
+    if (stats) {
+        e.op_gstat = rw(b, RAD_OP(b, "engram_graft_gstat",
+                                  RAD_PARAMS(RAD_RANGE("M", 1, T), RAD_STR("bundle", dir)),
+                                  RAD_WEIGHTS(e.w_anchor)),
+                        { e.b_valid, e.b_gates }, {});
+        if (!e.op_gstat) return RAD_E_NOKERNEL;
+    }
+    e.stats = stats;
+    e.on = true;
+    if (ctx->rank == 0)
+        fprintf(stderr, "radiance: museglimmer_ktq: engram-graft on before layer 1: bundle %s, "
+                        "alpha %g, KV block %lld%s\n", dir, alpha, (long long)bs,
+                stats ? ", gate statistics on" : "");
+    return RAD_OK;
+}
+
+static void issue_graft(RadCtx* c, const Model& m, const RadBatch* batch, int64_t T) {
+    const Model::Graft& e = m.eg;
+    const RadKVGroupBatch* kvb = kv_batch(batch, m.kv_full);
+    RAD_ISSUE_N(c, e.op_stage, T, praw(batch->token_ids, RAD_I32, T), praw(batch->positions, RAD_I32, T),
+                praw(batch->cu_seqlens, RAD_I32, batch->n_seq + 1),
+                (kvb && kvb->block_table)
+                    ? praw2(kvb->block_table, RAD_I32, batch->n_seq, kvb->block_table_pitch)
+                    : RAD_NONE,
+                brows(e.b_meta, T));
+    RAD_ISSUE_N(c, e.op_rows, T, brows(e.b_meta, T), RAD_W(e.w_anchor), brows(e.b_rows, T),
+                e.stats ? brows(e.b_valid, T) : RAD_NONE);
+    RAD_ISSUE_N(c, e.op_cast, T, brows(e.b_rows, T), brows(e.b_e, T));
+    RAD_ISSUE_N(c, e.op_proj, T, brows(e.b_e, T), RAD_W(e.w_vk), brows(e.b_vk, T));
+    RAD_ISSUE_N(c, e.op_gate, T, brows(m.b_x, T), brows(e.b_vk, T), RAD_W(e.w_norm_h),
+                RAD_W(e.w_norm_k), RAD_W(e.w_gp), e.stats ? brows(e.b_gates, T) : RAD_NONE);
+    if (e.stats)
+        RAD_ISSUE_N(c, e.op_gstat, T, brows(e.b_valid, T), brows(e.b_gates, T), RAD_W(e.w_anchor));
+}
+#endif
 
 static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* ctx) {
     if (!b || !meta || !ctx) return RAD_E_INVAL;
@@ -1473,6 +1615,9 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
     m.overlap = muse_env_on("RADIANCE_MUSE_PREFILL_PIPE", true) && g.world > 1 && g.wire_exact &&
                 g.max_tok >= 2 * kMusePipeMinSlice;
     if (m.overlap) RAD_ARCH_TRY(rad_buf_concurrent(b, m.b_h));
+#ifdef MUSE_ENGRAM_GRAFT
+    RAD_ARCH_TRY(declare_graft(b, m, meta, ctx));
+#endif
 
     /* Gather logit rows first, then run final plain RMSNorm carrying output_multiplier in-place
      * on b_hout (cuts final-norm work by up to max_tok / n_out on prefill while preserving the
@@ -2316,6 +2461,20 @@ static void step(RadCtx* c, const RadBatch* batch) {
         /* FFN -> next layer Attention sandwich junction (or final layer post_norm + add). */
         if (!is_last) {
             const Layer& nx = m.layers[li + 1];
+#ifdef MUSE_ENGRAM_GRAFT
+            if (m.eg.on && li == 0) {
+                /* The graft's junction: the whole residual in b_x, the graft on it, and layer 1
+                 * normalises b_x itself (next_aq_attn null, next_h_ready false). */
+                if (l.op_fpost_add) {
+                    RAD_ISSUE_N(c, l.op_fpost_add, T, brows(m.b_x, T), brows(m.b_h, T),
+                                RAD_W(l.w_fpost));
+                } else {
+                    RAD_ISSUE(c, l.op_fpost, brows(m.b_h, T), RAD_W(l.w_fpost), brows(m.b_h, T));
+                    RAD_ISSUE(c, l.op_fadd,  brows(m.b_x, T), brows(m.b_h, T), brows(m.b_x, T));
+                }
+                issue_graft(c, m, batch, T);
+            } else
+#endif
             if (m.g.world == 1) {
                 if (l.op_sw_ffn_next_rot && nx.aq_attn.f16_buf_at(T)) {
                     RAD_ISSUE_N(c, l.op_sw_ffn_next_rot, T, brows(m.b_x, T), brows(m.b_h, T),
@@ -2500,13 +2659,29 @@ RAD_ARCH_PLUGIN_CLAIMS(museglimmer_ktq, "0.1.0",
                        { "museglimmer", "exl3", RAD_ARCH_CLAIM_NO_IMPORTS, 0 })
 RAD_ARCH_CHAT_FORMAT(museglimmer_ktq)
 
+#ifdef MUSE_ENGRAM_GRAFT
+extern "C" int rad_plugin_option_count(void) { return 4; }
+#else
 extern "C" int rad_plugin_option_count(void) { return 1; }
+#endif
 
 extern "C" const RadOptionSpec* rad_plugin_option_at(int i) {
     static const RadOptionSpec opts[] = {
         { "swa-kv-bf16", RAD_OPT_BOOL, "false", nullptr, 0,
           "Use a BF16 sliding-window KV cache with an i8 full-context cache "
           "(museglimmer_ktq; requires --kv-cache-dtype i8)" },
+#ifdef MUSE_ENGRAM_GRAFT
+        { "engram-graft", RAD_OPT_STRING, "", nullptr, 0,
+          "Directory of the DeepSeek-V4.1 Layer-1 Engram bundle (engram-L1.json naming the table, "
+          "the donor tokenizer.json, muse-id2b.bin, engram_graft_l1.safetensors): switches the "
+          "Engram graft on before layer 1; needs the engram_graft kernels and the adapter's weight "
+          "sidecar (engram_graft.l1.*)" },
+        { "engram-alpha", RAD_OPT_FLOAT, "1.0", nullptr, 0,
+          "Strength of the Engram graft (1.0 is the adapter's own; 0 runs it and adds nothing)" },
+        { "engram-stats", RAD_OPT_BOOL, "false", nullptr, 0,
+          "Count how often the Engram graft's gate fires, in its stats lines (EG_STATS=N steps or "
+          "at exit); one more host op a step, a test aid" },
+#endif
     };
     return (i >= 0 && i < (int)(sizeof(opts) / sizeof(opts[0]))) ? &opts[i] : nullptr;
 }

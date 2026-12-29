@@ -3,6 +3,9 @@ function(brl_add_projects)
   # of keptn's Hy4-flash EXL3 containers under Brilliance's own hyv4flash (rad_block_moe_q.h, format 15).
   add_subdirectory(plugin/ktq)
   add_subdirectory(plugin/nemosand)
+  # engram_graft: the DeepSeek-V4.1 Layer-1 Engram graft for Muse Glimmer 1.5, issued by museglimmer_ktq
+  # only when a profile names a bundle (plugin/engram_graft/CMakeLists.txt).
+  add_subdirectory(plugin/engram_graft)
   # A separate home shadows qwen4exp_fp8 only for profiles with Looper options.
   # loopk builds host reference rows everywhere and device code on gfx12.
   add_subdirectory(plugin/looper)
