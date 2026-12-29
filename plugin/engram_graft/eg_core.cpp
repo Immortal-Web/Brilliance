@@ -580,6 +580,13 @@ struct Bundle {
     std::atomic<uint64_t> g_rows{0}, g_valid{0}, g_fired{0};
     std::atomic<uint64_t> g_sum_u{0};   /* sum of g, fixed point 1e-9 */
     FILE* dump = nullptr;
+    /* EG_GATE_DUMP=<file>: one line a row, the gate value beside its token (engram_graft_gstat,
+     * so only with engram-stats on). The rows op queues each step's (seq, pos, tok); the gstat op of
+     * the same step takes the oldest. */
+    FILE* gdump = nullptr;
+    struct GRow { int32_t seq, pos, tok; };
+    std::mutex g_mu;
+    std::deque<std::vector<GRow>> g_queue;
 };
 
 static int read_file(const std::string& path, std::string& out) {
@@ -790,6 +797,11 @@ std::shared_ptr<Bundle> bundle_open(const std::string& dir, std::string* err, bo
     }
     if (const char* e = std::getenv("EG_STATS")) b->stats_every = std::max(1, std::atoi(e));
     if (const char* e = std::getenv("EG_DUMP")) b->dump = std::fopen(e, "ab");
+    if (const char* e = std::getenv("EG_GATE_DUMP")) {
+        b->gdump = std::fopen(e, "ab");
+        if (b->gdump) logf(2, "EG_GATE_DUMP=%s: a line a token (seq pos tok valid g token-bytes-hex) when engram-stats is on", e);
+        else logf(1, "EG_GATE_DUMP=%s: cannot open it; no gate dump", e);
+    }
     if (const char* e = std::getenv("EG_SHUFFLE")) {
         b->table.set_shuffle(std::strtoull(e, nullptr, 10));
         if (b->table.shuffle_a())
@@ -843,6 +855,32 @@ void bundle_print_stats(Bundle& b, const char* why) {
 }
 
 void bundle_gate_stats(Bundle& b, const int32_t* valid, const float* g, int64_t M) {
+    if (b.gdump) {
+        std::vector<Bundle::GRow> rows;
+        {
+            std::lock_guard<std::mutex> lk(b.g_mu);
+            if (!b.g_queue.empty()) {
+                rows = std::move(b.g_queue.front());
+                b.g_queue.pop_front();
+            }
+        }
+        if ((int64_t)rows.size() != M) {
+            std::fprintf(b.gdump, "# step of %lld rows without its rows-op record (%zu queued)\n", (long long)M,
+                         rows.size());
+            std::lock_guard<std::mutex> lk(b.g_mu);
+            b.g_queue.clear();
+        } else {
+            for (int64_t r = 0; r < M; ++r) {
+                const Bundle::GRow& w = rows[(size_t)r];
+                std::fprintf(b.gdump, "%d %d %d %d %.6g ", w.seq, w.pos, w.tok, valid[r] ? 1 : 0, (double)g[r]);
+                if (w.tok >= 0 && (size_t)w.tok + 1 < b.id_off.size())
+                    for (uint32_t i = b.id_off[(size_t)w.tok]; i < b.id_off[(size_t)w.tok + 1]; ++i)
+                        std::fprintf(b.gdump, "%02x", b.id_bytes[i]);
+                std::fputc('\n', b.gdump);
+            }
+        }
+        std::fflush(b.gdump);
+    }
     uint64_t v = 0, f = 0;
     double sum = 0.0;
     for (int64_t r = 0; r < M; ++r) {
@@ -1003,6 +1041,16 @@ int bundle_rows(Bundle& b, const int32_t* meta, int64_t M, int64_t block_size, c
             std::fputc('\n', b.dump);
         }
         std::fflush(b.dump);
+    }
+    if (b.gdump) {
+        std::vector<Bundle::GRow> rows((size_t)M);
+        for (int64_t r = 0; r < M; ++r) {
+            const int32_t* mr = meta + r * kMetaCols;
+            rows[(size_t)r] = { mr[2], mr[1], mr[0] };
+        }
+        std::lock_guard<std::mutex> lk(b.g_mu);
+        if (b.g_queue.size() >= 64) b.g_queue.pop_front();   /* rows without a gstat op (engram-stats off) */
+        b.g_queue.push_back(std::move(rows));
     }
     b.steps++;
     b.total.tokens += loc.tokens;

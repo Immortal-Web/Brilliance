@@ -146,7 +146,9 @@ const HashCfg& bundle_hash(const Bundle& b);
 bool bundle_token_bytes(const Bundle& b, int32_t tok, const uint8_t** p, size_t* n);
 Table* bundle_table(Bundle& b);
 void bundle_print_stats(Bundle& b, const char* why);
-/* The gate statistics of one step (engram_graft_gstat): valid [M] (a window or not), g [M] (the gate). */
+/* The gate statistics of one step (engram_graft_gstat): valid [M] (a window or not), g [M] (the gate).
+ * With env EG_GATE_DUMP=<file> it also appends a line a row: "seq pos tok valid g bytes-hex" (tok's
+ * Muse bytes), the rows from the same step's bundle_rows call. */
 void bundle_gate_stats(Bundle& b, const int32_t* valid, const float* g, int64_t M);
 
 /* bf16 RMSNorm of one gathered row, the reference's rounding (see the header comment). */

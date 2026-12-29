@@ -40,21 +40,64 @@ command. Not in the repository: `data\`, `bundle\`, `vec\` (generated vectors), 
 
 ## Use it
 
-Start the server with the graft on:
+### In the Brilliance control panel
+
+Install it once (and again after a Brilliance update, which unpacks a new app folder without it):
 
 ```powershell
-& "<root>\engram-work\Start-Engram.ps1"
+& "<root>\engram-work\Install-Engram.ps1"
 ```
 
-It is `Brilliance\Start-Server.ps1` with two differences: it serves `muse-uncensored-m335-256k-engram.yaml`
-(your profile plus the graft's lines, made by `profiles\make_handover.py`), and it puts the graft's plugin home
-`radiance-engram\` first on `RADIANCE_HOME` for that server only. `serve.ps1` prints a warning that RADIANCE_HOME
-is set; that is expected. Stop it as always with `Brilliance\Stop-Server.cmd`. Extra arguments are passed to
-`serve.ps1` (for example `-WhatIf`).
+Then in the control panel: **Model profile -> Custom -> Muse Glimmer 1.5 30B Uncensored + Engram graft** (the
+file `muse-uncensored-m335-256k-engram`) -> **Load**. Your own `muse-uncensored-m335-256k` stays as it was: load
+that one for the graft off. From a console, in `Brilliance\app`: `.\serve.ps1 muse-uncensored-m335-256k-engram`.
 
-Switch it off: start with `Brilliance\Start-Server.ps1` as before (your profile is untouched), or set
-`engram-alpha: 0.0` in the engram profile (every graft op still runs and adds nothing; the output is
-bit-identical to stock).
+The installer adds three things to `Brilliance\app` and changes nothing else:
+
+| Added | What |
+|---|---|
+| `share\radiance-engram\` | the graft's plugin home: `kernels\engram_graft.dll` and `architectures\museglimmer_ktq.dll` (Muse built with the graft hook) |
+| two rows in `libexec\brilliance\package.tsv` | they tell `serve.ps1` that the kernel `engram_graft` lives in that home; a copy of the file as it was is kept as `package.tsv.before-engram` |
+| `user\profiles\muse-uncensored-m335-256k-engram.yaml` | your 256k profile with the graft on (`profiles\make_handover.py --installed`) |
+
+`serve.ps1` (and so the control panel) then puts `share\radiance-engram` first only for a profile whose
+`kernels:` list names `engram_graft`; every other profile loads exactly as before. `-Alpha 0.5` writes the
+profile with alpha 0.5. `Install-Engram.ps1 -Uninstall` removes all three (the catalog comes back byte for byte).
+
+### Compare one prompt with and without it
+
+```powershell
+& "<root>\engram-work\Engram-Compare.ps1"
+```
+
+(or double-click `Engram-Compare.cmd`). It opens a page on `http://127.0.0.1:8790` (this PC only). Stop any
+model running in Brilliance first, paste a prompt, press **Run A/B**. The page then:
+
+1. loads Muse without the graft (your 256k profile on port 8011, with the context you pick), answers greedily,
+   unloads;
+2. loads it with the graft (the alpha you pick), answers the same way, unloads;
+3. shows both answers side by side with **Copy** buttons, and where they first differ;
+4. shows how often the memory gate fired, on the prompt's tokens and on the generated ones (reasoning + answer),
+   how strongly, and on which tokens: the generated text with each token shaded by its gate value, and a table
+   of the strongest firings;
+5. writes a **review prompt** for another agent (the setup, the prompt, both answers, what to check), with
+   **Copy prompt**. **Blind** hides which answer had the graft (the key stays on the page); **Include the
+   reasoning** adds each run's reasoning.
+
+With the model file in Windows' cache, a short prompt takes about 30 s in all (two loads of about 5 s). Every run
+is kept in `compare\runs\<date-time>\` (prompt, both answers and reasonings, `gate.txt`, `result.json`, the two
+profiles and logs) and listed under **Earlier runs**. Cancel, or Ctrl-C in its window, stops the model it started.
+The gate numbers come from the plugin's per-token dump (`EG_GATE_DUMP`, with `engram-stats` on); they equal
+the engine's own closing gate counters.
+
+### Without installing
+
+`Start-Engram.ps1` serves `muse-uncensored-m335-256k-engram.yaml` from this folder with `radiance-engram\` first
+on `RADIANCE_HOME` for that server only (`serve.ps1` then warns that RADIANCE_HOME is set; that is expected).
+Stop it with `Brilliance\Stop-Server.cmd`. Extra arguments go to `serve.ps1` (for example `-WhatIf`).
+
+Switch it off: load your own profile as before, or set `engram-alpha: 0.0` in the engram profile (every graft
+op still runs and adds nothing; the output is bit-identical to stock).
 
 The profile lines that switch it on (under your model's entry):
 
@@ -64,8 +107,10 @@ The profile lines that switch it on (under your model's entry):
       museglimmer_ktq: { engram-graft: "<root>/engram-work/bundle", engram-alpha: 1.0 }
 ```
 
-and under `server:` the plugin home and the kernel list with `engram_graft` added. `engram-alpha` scales the
-gate (1.0 is the adapter's own strength). `engram-stats: true` adds the gate's fire rate to the log.
+and under `server:` the kernel list with `engram_graft` added (`Start-Engram.ps1`'s profile also names the plugin
+home there). `engram-alpha` scales the gate (1.0 is the adapter's own strength). `engram-stats: true` adds the
+gate's fire rate to the log; with it, the environment variable `EG_GATE_DUMP=<file>` makes the plugin append one
+line per token: `seq pos token valid gate token-bytes-hex`.
 
 ## What it costs
 
@@ -113,7 +158,9 @@ here; what does reproduce is a small, real improvement in predicting text.
 
 | Path | What |
 |---|---|
-| `Start-Engram.ps1`, `muse-uncensored-m335-256k-engram.yaml` | the launcher and the profile |
+| `Install-Engram.ps1` | puts the graft into Brilliance for the control panel (`-Uninstall` takes it out) |
+| `Engram-Compare.ps1`, `Engram-Compare.cmd`, `compare\` | the one-prompt A/B page (`compare\engram_compare.py`, `compare\index.html`; runs in `compare\runs\`) |
+| `Start-Engram.ps1`, `muse-uncensored-m335-256k-engram.yaml` | the launcher and the profile without installing |
 | `radiance-engram\` | plugin home: `architectures\museglimmer_ktq.dll` (with the graft hook), `kernels\engram_graft.dll` |
 | `bundle\` | `engram-L1.json` (hash manifest, made by `make-engram-json.py`), donor `tokenizer.json`, `muse-id2b.bin` (Muse token bytes), `engram_graft_l1.safetensors` (adapter tensors), `muse-engram-l1.sidecar.rad` (the adapter's device weights as a weight sidecar of your model) |
 | `data\` | the donor shard and tokenizer, the adapter, Muse's tokenizer files |
@@ -122,7 +169,7 @@ here; what does reproduce is a small, real improvement in predicting text.
 | `harness\`, `profiles\`, `prompts\`, `homes\`, `logs\` | test tooling and test profiles |
 | `DEVLOG.md` | every step, test and number |
 
-Source: `Brilliance-src`, branch `engram-graft` (not committed, not pushed): `plugin\engram_graft\` (new),
+Source: `Brilliance-src`, branch `engram-graft` (fork: github.com/Immortal-Web/Brilliance): `plugin\engram_graft\` (new),
 `plugin\ktq\plugins\museglimmer_ktq\museglimmer_ktq.cpp` (every change under `#ifdef MUSE_ENGRAM_GRAFT`; the
 stock build is unchanged), `win\cmake\BrillianceProjects.cmake`, `win\cmake\package.tsv`.
 
@@ -133,6 +180,7 @@ Set-Location "<root>\Brilliance-src"
 & .\win\build.ps1 -Flavor hip -Target @('engram_graft','museglimmer_ktq_engram','eg_core_test','eg_gate_test')
 ```
 
-Then copy `build-win\hip\radiance_home_engram\{architectures,kernels}\*.dll` into `engram-work\radiance-engram\`.
+Then copy `build-win\hip\radiance_home_engram\{architectures,kernels}\*.dll` into `engram-work\radiance-engram\`,
+and run `Install-Engram.ps1` again to put them into Brilliance.
 Tests: `build-win\hip\bin\eg_core_test.exe <engram-work\vec> <engram-work\bundle> --table` (host half against the
 Python reference) and `eg_gate_test.exe <engram-work\vec\gate>` (device gate on the card).

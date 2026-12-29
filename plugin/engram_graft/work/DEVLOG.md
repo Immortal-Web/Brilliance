@@ -300,3 +300,34 @@ hallucination in place of "I don't know"), and real costs (decode -3.6%, cold pr
 - Nothing committed in Brilliance-src (branch engram-graft: plugin/engram_graft/ new; museglimmer_ktq.cpp +175
   lines, all under #ifdef MUSE_ENGRAM_GRAFT; BrillianceProjects.cmake +3; package.tsv +2). Nothing pushed.
   Brilliance/ (the install) was only read and run.
+
+## 2026-12-29 Control panel and the one-prompt A/B page (user's request)
+- The control panel loads through serve.ps1, which prepends a plugin home for a profile whose `kernels:` list
+  names a kernel that a `dll`/`kernels` row of libexec\brilliance\package.tsv places in a non-stock home
+  (activation.ps1 Select-BrlActivation; how OpenCast and Q4G are switched on). A `shadow-architecture` row
+  takes its project out of that path, so the source catalog's museglimmer_ktq.dll row is now type `dll` too
+  (win/cmake/package.tsv; BrilliancePackage.cmake packages both alike).
+- Install-Engram.ps1: share\radiance-engram\ (the two DLLs), the two catalog rows (package.tsv.before-engram
+  kept), user\profiles\muse-uncensored-m335-256k-engram.yaml (make_handover.py --installed: no radiance-home
+  line; first line a title, so the control panel lists it as "Muse Glimmer 1.5 30B Uncensored + Engram graft").
+  -Uninstall removes all three; tested: the catalog came back byte-identical, then installed again.
+- Checks: the dashboard's own catalog.profile_title gives that title; model_plugins.resolve keeps the
+  profile's kernel list ("ktq", no override). `serve.ps1 muse-uncensored-m335-256k-engram -WhatIf` with no
+  RADIANCE_HOME: RADIANCE_HOME = share\radiance-engram;share\radiance "from the profile's kernels: list names
+  engram_graft". Real start the same way (pid 13868, log logs/installed-start.log): the engine reports
+  museglimmer_ktq.dll shadowed by share\radiance-engram's and "engram-graft on before layer 1"; phase1 greedy
+  8/8 identical to out/p4-real-a1.jsonl. Not checked: the Desktop window itself (code path only).
+- engram_graft.dll: EG_GATE_DUMP=<file> (with engram-stats on) appends a line a row, "seq pos tok valid g
+  bytes-hex": the rows op queues each step's (seq, pos, tok), the gstat op of the step writes them with valid and
+  g. Rebuilt (logs/build-eg10.log; museglimmer_ktq.dll unchanged): eg_core_test --table and eg_gate_test PASSED.
+  On the card (pid 17892, a1 + stats + dump): phase1 8/8 identical to out/p4-real-a1.jsonl; the dump's totals
+  equal the closing gate line exactly (1420 rows, 1376 with a window, 66 fired, mean g 0.4297); no warm-up rows.
+- compare/ (Engram-Compare.ps1/.cmd, compare/engram_compare.py + index.html, stdlib only, Brilliance's
+  runtime\python): a page on 127.0.0.1:8790; per run: off profile (user's, port 8011, chosen context) -> greedy
+  answer -> stop; on profile (+ sidecar, alpha, engram-stats, EG_GATE_DUMP) -> same -> stop; gate split into
+  prompt (pos < prompt_tokens) and generated tokens, heat map, strongest firings, review prompt (blind option).
+  Refuses while any radiance runs; stops only its own pids (Cancel, Ctrl-C, console close via SIGBREAK).
+  Test run 20261229-132907 (Everest prompt, 512 tokens, low reasoning): 29 s in all; answers differ from
+  character 125 (wording); gate fired on 6.35% of prompt and 3.05% of generated tokens; the page's totals equal
+  the engine's closing gate line (464 rows, 451 windows, 20 fired, mean 0.4167). Cancel during the first load:
+  its radiance (pid 22016) stopped, nothing left running.

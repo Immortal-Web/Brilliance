@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engram A/B</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc;
+    --accent: #2d5bd7; --accent-text: #ffffff; --good: #1f7a46; --bad: #b3261e; --warn: #9a6400;
+    --heat: 237, 125, 25; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --card: #1f1f1d; --text: #ecebe6; --muted: #a3a29b; --line: #34332f;
+            --accent: #6d93ff; --accent-text: #0d0d0c; --good: #5cc98a; --bad: #ff8a80; --warn: #e0b45a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 4px; }
+  textarea, select, input { width: 100%; font: inherit; color: var(--text); background: var(--bg);
+         border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  textarea { resize: vertical; }
+  #prompt { min-height: 150px; }
+  .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 800px) { .row, .two { grid-template-columns: 1fr; } }
+  button { font: inherit; font-weight: 600; border-radius: 7px; border: 1px solid var(--line); padding: 7px 14px;
+           background: var(--card); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 13px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px 14px; }
+  @media (max-width: 800px) { .steps { grid-template-columns: 1fr 1fr; } }
+  .steps li { font-size: 13px; color: var(--muted); }
+  .steps li.now { color: var(--text); font-weight: 600; }
+  .steps li.ok { color: var(--good); }
+  .steps li .t { color: var(--muted); font-weight: 400; }
+  pre.log { font: 12px/1.45 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 7px;
+            padding: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 8px 0 0; }
+  .error { color: var(--bad); font-weight: 600; margin-top: 10px; white-space: pre-wrap; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 800px) { .tiles { grid-template-columns: 1fr 1fr; } }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .tile .k { font-size: 12px; color: var(--muted); }
+  .tile .v { font-size: 22px; font-weight: 650; margin-top: 2px; }
+  .tile .d { font-size: 12px; color: var(--muted); }
+  .out-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .out-head h2 { margin: 0; }
+  .answer { white-space: pre-wrap; word-wrap: break-word; font-size: 14px; max-height: 520px; overflow: auto;
+            background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .reason { white-space: pre-wrap; font-size: 13px; color: var(--muted); max-height: 300px; overflow: auto; }
+  .diff { font: 13px/1.5 var(--mono); white-space: pre-wrap; word-wrap: break-word; background: var(--bg);
+          border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin: 4px 0 10px; }
+  mark { background: rgba(var(--heat), .35); color: inherit; border-radius: 2px; }
+  .heat { white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.7; max-height: 520px;
+          overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; }
+  .heat span.f { border-radius: 3px; }
+  .heat span.p { color: var(--muted); }
+  .legend { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin: 6px 0 10px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 26px; height: 12px; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.mono { font-family: var(--mono); white-space: pre-wrap; word-break: break-all; }
+  .checks { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 10px; }
+  .checks label { font-weight: 400; display: flex; gap: 6px; align-items: center; margin: 0; }
+  .checks input { width: auto; }
+  #review { min-height: 260px; font: 13px/1.5 var(--mono); }
+  .runs { list-style: none; padding: 0; margin: 0; }
+  .runs li { padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .runs a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .runs .id { color: var(--muted); font-family: var(--mono); margin-right: 8px; }
+  .hidden { display: none !important; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 7px 14px; border-radius: 7px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Engram A/B</h1>
+  <p class="sub">Muse Glimmer 1.5 30B Uncensored. One prompt, answered without and then with the Engram graft,
+    same greedy settings, one model loaded at a time. Then: did the memory fire, where, and is the answer different?</p>
+
+  <section class="card">
+    <label for="prompt">Prompt</label>
+    <textarea id="prompt" placeholder="Paste a prompt…"></textarea>
+    <details>
+      <summary>System prompt (optional)</summary>
+      <textarea id="system" rows="3" placeholder="Leave empty for none"></textarea>
+    </details>
+    <div class="row">
+      <div><label for="max_tokens">Max new tokens</label><input id="max_tokens" type="number" min="16" max="32768" step="16"></div>
+      <div><label for="effort">Reasoning</label><select id="effort"></select></div>
+      <div><label for="alpha">Engram alpha</label><select id="alpha"></select></div>
+      <div><label for="ctx">Context</label>
+        <select id="ctx"><option>8192</option><option>16384</option><option>32768</option><option>65536</option></select></div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="run">Run A/B</button>
+      <button id="cancel" class="hidden">Cancel</button>
+      <span class="hint" id="hint">Stop any model running in Brilliance first. A run loads the model twice (about a minute each way).</span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="progress">
+    <h2 id="progress-title">Running</h2>
+    <ul class="steps" id="steps"></ul>
+    <div class="error hidden" id="error"></div>
+    <details><summary>Log</summary><pre class="log" id="log"></pre></details>
+  </section>
+
+  <div id="results" class="hidden">
+    <div class="tiles">
+      <div class="tile"><div class="k">Final answers</div><div class="v" id="t-same"></div><div class="d" id="t-same-d"></div></div>
+      <div class="tile"><div class="k">Gate fired, generated tokens</div><div class="v" id="t-gen"></div><div class="d" id="t-gen-d"></div></div>
+      <div class="tile"><div class="k">Gate fired, prompt tokens</div><div class="v" id="t-prompt"></div><div class="d" id="t-prompt-d"></div></div>
+      <div class="tile"><div class="k">Gate strength when fired</div><div class="v" id="t-g"></div><div class="d" id="t-g-d"></div></div>
+    </div>
+
+    <section class="card hidden" id="divergence">
+      <h2>First difference</h2>
+      <div class="hint">Without Engram</div><div class="diff" id="div-off"></div>
+      <div class="hint">With Engram</div><div class="diff" id="div-on"></div>
+    </section>
+
+    <div class="two">
+      <section class="card">
+        <div class="out-head"><h2>Without Engram</h2><button data-copy="off">Copy</button></div>
+        <div class="answer" id="off-answer"></div>
+        <div class="meta" id="off-meta"></div>
+        <details id="off-rdet"><summary>Reasoning</summary><div class="reason" id="off-reason"></div></details>
+      </section>
+      <section class="card">
+        <div class="out-head"><h2>With Engram</h2><button data-copy="on">Copy</button></div>
+        <div class="answer" id="on-answer"></div>
+        <div class="meta" id="on-meta"></div>
+        <details id="on-rdet"><summary>Reasoning</summary><div class="reason" id="on-reason"></div></details>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Where the memory fired (the run with Engram)</h2>
+      <div class="hint">The tokens the model generated (its reasoning, then the answer). Shaded tokens are where the gate
+        added the DeepSeek memory row while reading that token; darker means stronger (the gate goes from 0 to 0.6).
+        Point at a token for its value. The prompt's tokens include the chat template's own system text.</div>
+      <div class="legend">0 <i style="background: rgba(var(--heat), .12)"></i><i style="background: rgba(var(--heat), .4)"></i>
+        <i style="background: rgba(var(--heat), .85)"></i> 0.6
+        <label style="margin-left: 16px; font-weight: 400; display: inline-flex; gap: 6px; align-items: center;">
+          <input type="checkbox" id="show-prompt" style="width:auto"> show the prompt's tokens too</label></div>
+      <div class="heat" id="heat"></div>
+      <details open><summary>Strongest firings</summary>
+        <table><thead><tr><th>Gate</th><th>Token</th><th>Read after</th><th>Where</th></tr></thead><tbody id="top"></tbody></table>
+      </details>
+      <div class="hint" id="gate-notes"></div>
+    </section>
+
+    <section class="card">
+      <div class="out-head"><h2>Review prompt for another agent</h2><button class="primary" id="copy-review">Copy prompt</button></div>
+      <div class="checks">
+        <label><input type="checkbox" id="blind"> Blind: hide which answer used Engram</label>
+        <label><input type="checkbox" id="with-reasoning"> Include the reasoning</label>
+      </div>
+      <div class="hint hidden" id="blind-key" style="margin-bottom: 8px;"></div>
+      <textarea id="review" readonly></textarea>
+      <div class="meta" id="saved"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Earlier runs</h2>
+    <ul class="runs" id="runs"><li class="hint">None yet.</li></ul>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let current = null, timer = null;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1400); }
+
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast(what + ' copied');
+}
+
+function fill(sel, values, value) {
+  const s = $(sel); s.innerHTML = '';
+  for (const v of values) { const o = document.createElement('option'); o.textContent = v; s.appendChild(o); }
+  s.value = value;
+}
+
+function renderRuns(runs) {
+  const ul = $('#runs'); ul.innerHTML = '';
+  if (!runs.length) { ul.innerHTML = '<li class="hint">None yet.</li>'; return; }
+  for (const r of runs) {
+    const li = document.createElement('li');
+    const id = document.createElement('span'); id.className = 'id'; id.textContent = r.id;
+    const a = document.createElement('a'); a.textContent = r.title || '(empty prompt)';
+    a.onclick = async () => { const res = await api('/api/run/' + r.id); $('#progress').classList.add('hidden'); render(res); window.scrollTo({ top: $('#results').offsetTop - 10, behavior: 'smooth' }); };
+    li.append(id, a); ul.appendChild(li);
+  }
+}
+
+function renderJob(job) {
+  const p = $('#progress'); p.classList.remove('hidden');
+  const running = !job.done;
+  $('#progress-title').textContent = running ? `Running, ${Math.round(job.secs)} s` : (job.error ? 'Stopped' : `Done in ${Math.round(job.secs)} s`);
+  const ul = $('#steps'); ul.innerHTML = '';
+  job.stages.forEach((name, i) => {
+    const li = document.createElement('li');
+    let t = '';
+    if (i < job.stage) { li.className = 'ok'; t = job.times[i] !== undefined ? ` ${job.times[i]} s` : ''; li.textContent = '✓ ' + name; }
+    else if (i === job.stage && running) { li.className = 'now'; li.textContent = '● ' + name; t = ` ${Math.round(job.stage_secs)} s`; }
+    else li.textContent = '○ ' + name;
+    const span = document.createElement('span'); span.className = 't'; span.textContent = t; li.appendChild(span);
+    ul.appendChild(li);
+  });
+  $('#log').textContent = job.log.join('\n');
+  const e = $('#error');
+  if (job.error) { e.textContent = job.error; e.classList.remove('hidden'); } else e.classList.add('hidden');
+  $('#run').disabled = running; $('#cancel').classList.toggle('hidden', !running);
+}
+
+function pct(part) { return part && part.windows ? `${part.pct}%` : '–'; }
+
+function snippet(text, i, side) {
+  const el = $(side); el.innerHTML = '';
+  const a = document.createTextNode((i > 80 ? '…' : '') + text.slice(Math.max(0, i - 80), i));
+  const m = document.createElement('mark'); m.textContent = text.slice(i, i + 80) || '(ends here)';
+  el.append(a, m, document.createTextNode(text.length > i + 80 ? '…' : ''));
+}
+
+function renderHeat(r) {
+  const box = $('#heat'); box.innerHTML = '';
+  const showPrompt = $('#show-prompt').checked;
+  const toks = (r.gate && r.gate.tokens) || [];
+  const frag = document.createDocumentFragment();
+  for (const t of toks) {
+    if (!showPrompt && t.p === 0) continue;
+    const s = document.createElement('span');
+    s.textContent = t.t;
+    if (t.p === 0) s.className = 'p';
+    if (t.g > 0) {
+      s.className += ' f';
+      s.style.background = `rgba(var(--heat), ${Math.min(0.9, 0.12 + t.g / 0.6 * 0.78).toFixed(3)})`;
+      s.title = `gate ${t.g.toFixed(3)} (position ${t.pos})`;
+    } else if (!t.v) s.title = 'no memory window (no bytes yet)';
+    frag.appendChild(s);
+  }
+  box.appendChild(frag);
+  if (!box.textContent) box.textContent = r.gate && r.gate.error ? r.gate.error : '(no tokens)';
+}
+
+function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+
+function reviewPrompt(r) {
+  const blind = $('#blind').checked, withR = $('#with-reasoning').checked;
+  const g = r.gate || {}, gp = g.prompt || {}, gg = g.gen || {}, s = r.settings;
+  const A = { o: r.off, name: 'without Engram' }, B = { o: r.on, name: 'with Engram' };
+  let first = A, second = B;
+  if (blind && hash(r.id) % 2) { first = B; second = A; }
+  const n1 = blind ? 'Response 1' : 'Response A (without Engram)';
+  const n2 = blind ? 'Response 2' : 'Response B (with Engram)';
+  const key = $('#blind-key');
+  if (blind) { key.textContent = `Key (not in the prompt): Response 1 = ${first.name}, Response 2 = ${second.name}.`; key.classList.remove('hidden'); }
+  else key.classList.add('hidden');
+  const short = (x) => x.replace(/ \(.*\)$/, '');
+  const block = (name, o) => {
+    let t = `=== ${name.toUpperCase()} ===\n${o.answer.trim() || '(empty answer)'}\n`;
+    if (o.finish === 'length') t += '[This response hit the token limit and is cut off.]\n';
+    if (withR && o.reasoning.trim()) t += `\n--- ${short(name)}: the model's reasoning before answering ---\n${o.reasoning.trim()}\n`;
+    return t;
+  };
+  const lines = [
+    'I ran one prompt through the same local language model twice and want an independent comparison of the two responses.',
+    '',
+    'Setup',
+    `- Model: Muse Glimmer 1.5 30B Uncensored (a 4-bit-class KTQ quantization), greedy decoding (temperature 0), reasoning effort "${s.effort}", at most ${s.max_tokens} new tokens. Same settings for both runs.`,
+    `- The only difference: one run had an "Engram graft" switched on: a DeepSeek-V4.1 Layer-1 n-gram memory (a large table of learned vectors, looked up from the last few tokens read) added into the model's hidden state before layer 1 through a learned gate, at strength alpha ${s.alpha}.`,
+    `- In that run the memory gate fired on ${gp.pct ?? 0}% of the prompt's tokens and ${gg.pct ?? 0}% of the generated tokens, reasoning included (mean gate ${gg.mean_g ?? 0} when it fired, on a 0 to 0.6 scale).`,
+  ];
+  if (blind) lines.push('- Which response had the graft is withheld on purpose: judge them on their merits.');
+  if (r.identical) lines.push('- Note: the two final answers are word-for-word identical' + (r.reasoning_identical ? ', and so is the reasoning.' : ' (the reasoning differs).'));
+  lines.push('', 'Please',
+    '1. Fact-check both responses: list each factual error, made-up detail or unsupported claim, quote it, and say what is correct.',
+    '2. Compare them on accuracy, completeness, clarity, and how well they follow the prompt.',
+    '3. Describe where and how they differ. Do the differences look like better-recalled knowledge, a change of style or format, or new mistakes?',
+    `4. Give a verdict: ${short(n1)} is better, ${short(n2)} is better, or no meaningful difference; with a confidence (low / medium / high) and one sentence of reasons.`,
+    '', '=== PROMPT ===');
+  if (r.system && r.system.trim()) lines.push('[System prompt]\n' + r.system.trim(), '');
+  lines.push(r.prompt.trim(), '', block(n1, first.o), block(n2, second.o));
+  return lines.join('\n');
+}
+
+function render(r) {
+  current = r;
+  $('#results').classList.remove('hidden');
+  const g = r.gate || {};
+  $('#t-same').textContent = r.identical ? 'Identical' : 'Different';
+  $('#t-same').style.color = r.identical ? 'var(--muted)' : 'var(--warn)';
+  $('#t-same-d').textContent = r.identical ? (r.reasoning_identical ? 'reasoning identical too' : 'reasoning differs') : `from character ${r.diverge_at}`;
+  $('#t-gen').textContent = pct(g.gen); $('#t-gen-d').textContent = g.gen ? `${g.gen.fired} of ${g.gen.windows} tokens (reasoning + answer)` : '';
+  $('#t-prompt').textContent = pct(g.prompt); $('#t-prompt-d').textContent = g.prompt ? `${g.prompt.fired} of ${g.prompt.windows} tokens (with the chat template)` : '';
+  $('#t-g').textContent = g.all && g.all.fired ? g.all.mean_g.toFixed(3) : '–';
+  $('#t-g-d').textContent = g.all && g.all.fired ? `mean; max ${g.all.max_g.toFixed(3)} (scale 0 to 0.6)` : 'never fired';
+  for (const side of ['off', 'on']) {
+    const o = r[side];
+    $(`#${side}-answer`).textContent = o.answer || '(empty answer)';
+    const u = o.usage || {};
+    const tps = o.secs ? ((u.completion_tokens || 0) / o.secs).toFixed(1) : '–';
+    $(`#${side}-meta`).textContent = `${u.prompt_tokens ?? '?'} prompt + ${u.completion_tokens ?? '?'} generated tokens · ${o.secs} s (${tps} tok/s, includes the prompt) · loaded in ${o.load_secs} s` + (o.finish === 'length' ? ' · hit the token limit' : '');
+    $(`#${side}-reason`).textContent = o.reasoning || '';
+    $(`#${side}-rdet`).classList.toggle('hidden', !o.reasoning);
+  }
+  const d = $('#divergence');
+  if (!r.identical) { d.classList.remove('hidden'); snippet(r.off.answer, r.diverge_at, '#div-off'); snippet(r.on.answer, r.diverge_at, '#div-on'); }
+  else d.classList.add('hidden');
+  renderHeat(r);
+  const tb = $('#top'); tb.innerHTML = '';
+  for (const t of (g.top || [])) {
+    const tr = document.createElement('tr');
+    for (const [v, cls] of [[t.g.toFixed(3), ''], [JSON.stringify(t.t), 'mono'], ['…' + t.ctx, 'mono'], [t.part, '']]) {
+      const td = document.createElement('td'); td.textContent = v; if (cls) td.className = cls; tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  if (!(g.top || []).length) tb.innerHTML = '<tr><td colspan="4" class="hint">The gate never fired.</td></tr>';
+  $('#gate-notes').textContent = (g.notes || []).length ? 'Dump notes: ' + g.notes.join('; ') : '';
+  $('#review').value = reviewPrompt(r);
+  $('#saved').textContent = r.run_dir ? 'Saved in ' + r.run_dir : '';
+}
+
+async function poll() {
+  try {
+    const st = await api('/api/state');
+    renderRuns(st.runs);
+    if (st.job) {
+      renderJob(st.job);
+      if (st.job.done) { clearInterval(timer); timer = null; if (st.job.result) render(st.job.result); }
+    }
+  } catch (e) { /* the tool was closed */ }
+}
+
+$('#run').onclick = async () => {
+  const body = { prompt: $('#prompt').value, system: $('#system').value, max_tokens: +$('#max_tokens').value,
+                 effort: $('#effort').value, alpha: $('#alpha').value, ctx: +$('#ctx').value };
+  try {
+    await api('/api/run', body);
+    $('#results').classList.add('hidden');
+    if (!timer) timer = setInterval(poll, 800);
+    poll();
+  } catch (e) { alert(e.message); }
+};
+$('#cancel').onclick = () => api('/api/cancel', {});
+document.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => {
+  if (!current) return;
+  const side = b.dataset.copy, o = current[side];
+  let text = o.answer;
+  if ($('#with-reasoning').checked && o.reasoning) text = `Reasoning:\n${o.reasoning.trim()}\n\nAnswer:\n${o.answer.trim()}`;
+  copy(text, side === 'on' ? 'Answer with Engram' : 'Answer without Engram');
+});
+$('#copy-review').onclick = () => copy($('#review').value, 'Review prompt');
+$('#blind').onchange = $('#with-reasoning').onchange = () => { if (current) $('#review').value = reviewPrompt(current); };
+$('#show-prompt').onchange = () => { if (current) renderHeat(current); };
+
+(async () => {
+  const st = await api('/api/state');
+  fill('#effort', st.efforts, st.defaults.effort);
+  fill('#alpha', st.alphas, st.defaults.alpha);
+  $('#max_tokens').value = st.defaults.max_tokens;
+  $('#ctx').value = String(st.defaults.ctx);
+  renderRuns(st.runs);
+  if (st.job) {
+    renderJob(st.job);
+    if (!st.job.done) timer = setInterval(poll, 800);
+    else if (st.job.result) render(st.job.result);
+  }
+})();
+</script>
+</body>
+</html>
