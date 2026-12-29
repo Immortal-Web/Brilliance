@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copy to engram-work\phantom\ to run. Its prompts.jsonl and ph-*.yaml profiles are not in the repository (the text is a novel chapter; the profiles hold local paths): see DEVLOG "Phantom typos".
 # Phantom-typo test: the same 8 questions under stock / Engram 1.0 / Engram 0.5 / Engram 1.0 with shuffled rows.
 cd "$(dirname "$0")/.." || exit 1
 PY=.venv/Scripts/python.exe; H=../Brilliance/app/share/radiance-engram

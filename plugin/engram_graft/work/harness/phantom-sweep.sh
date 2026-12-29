@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copy to engram-work\phantom\ to run. Its prompts.jsonl and ph-*.yaml profiles are not in the repository (the text is a novel chapter; the profiles hold local paths): see DEVLOG "Phantom typos".
 # Strength sweep: the phantom-typo questions and the text-likelihood (KLD) run at alpha 0.6-0.9.
 cd "$(dirname "$0")/.." || exit 1
 PY=.venv/Scripts/python.exe; H=../Brilliance/app/share/radiance-engram
