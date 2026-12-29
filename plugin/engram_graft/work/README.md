@@ -83,8 +83,9 @@ profile with alpha 0.5. `Install-Engram.ps1 -Uninstall` removes all three (the c
 control panel's style. Stop any model running in Brilliance first, paste a prompt, pick **Decoding** (Standard or
 DFlash-2, used for both runs), **Engram strength**, **Reasoning**, **Max new tokens** (Auto: until the answer ends
 or the context is full; or 4K, 16K, a custom number) and a **Context** from 8K to 256K. Two memory bars, one per
-run, show what each would hold on the card and the largest context that fits now; context chips are dashed when
-the run with Engram would not fit. Press **Run A/B**. The page then:
+run, show what each would hold on the card, and a table says for Standard and DFlash-2, without and with Engram,
+whether the chosen context fits and the largest that does (click a row to use that decoding); context chips are
+dashed when the run with Engram would not fit. Press **Run A/B**. The page then:
 
 1. loads Muse without the graft (your 256k profile on port 8011, with your context, and the control panel's
    batch and headroom for it), answers greedily, unloads;

@@ -71,6 +71,16 @@
   .seg-apps { background: #5b6372; } .seg-res { background: repeating-linear-gradient(45deg,#3a4050,#3a4050 4px,#2e3340 4px,#2e3340 8px); }
   .seg-w { background: #3b74d1; } .seg-eg { background: #e0913a; } .seg-kv { background: #3ecf8e; } .seg-rt { background: #9b7bd8; }
 
+  /* what fits: every decoding with and without Engram */
+  .fitt { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .fitt th, .fitt td { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; text-align: left; }
+  .fitt tr:last-child td { border-bottom: 0; }
+  .fitt thead th { background: #0e1013; color: var(--mute); font-weight: 600; }
+  .fitt tbody tr { cursor: pointer; } .fitt tbody tr:hover td { background: #191c22; }
+  .fitt tbody tr.sel td { background: var(--panel2); } .fitt tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .fitt td b.y { color: var(--ok); } .fitt td b.n { color: var(--bad); } .fitt td small { color: var(--mute); margin-left: 6px; }
+  .fitt td.both { font-weight: 600; } .fitt td.both.y { color: var(--ok); } .fitt td.both.n { color: var(--bad); }
+
   /* progress */
   .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px 14px; }
   @media (max-width: 800px) { .steps { grid-template-columns: 1fr 1fr; } }
@@ -185,6 +195,7 @@
       <span><i class="seg-w"></i>Model weights</span><span><i class="seg-eg"></i>Engram adapter</span>
       <span><i class="seg-kv"></i>KV cache (the context)</span><span><i class="seg-rt"></i>Runtime &amp; buffers</span>
     </div>
+    <table class="fitt" id="fitt"></table>
     <div id="memNote"></div>
 
     <div class="row" style="margin-top: 14px;">
@@ -354,12 +365,26 @@ function renderOpts() {
   $('#mem').innerHTML = memRow('A · Without Engram', mode, calc(ctxTok, opt.dflash, false), bestOff)
                       + memRow('B · With Engram', `${mode}, strength ${opt.alpha}`, calc(ctxTok, opt.dflash, true), bestOn);
 
+  // Every decoding with and without Engram at this context, so it is plain which combinations fit.
+  const cell = (dflash, engram) => {
+    const m = calc(ctxTok, dflash, engram), ok = m.spare >= 0.125;
+    let best = 0; for (let x = 256; x >= 8; x -= 8) if (calc(x * 1024, dflash, engram).spare >= 0.125) { best = x; break; }
+    return { ok, best, html: `<b class="${ok ? 'y' : 'n'}">${ok ? '✓ fits' : '✗ does not fit'}</b><small>${ok ? GiB(m.spare) + ' GiB spare' : 'over by ' + GiB(0.125 - m.spare) + ' GiB'} · max ${best ? best + 'K' : 'none'}</small>` };
+  };
+  $('#fitt').innerHTML = `<thead><tr><th>At ${k}K</th><th>A · Without Engram</th><th>B · With Engram</th><th>This A/B</th></tr></thead><tbody>`
+    + [[false, 'Standard'], [true, 'DFlash-2']].map(([df, name]) => {
+        const a = cell(df, false), b = cell(df, true), both = a.ok && b.ok;
+        return `<tr data-df="${df}" class="${df === opt.dflash ? 'sel' : ''}" title="Use ${name}"><td><b>${name}</b></td><td>${a.html}</td><td>${b.html}</td>`
+             + `<td class="both ${both ? 'y' : 'n'}">${both ? 'can run' : b.best ? 'needs ' + b.best + 'K or less' : 'cannot run now'}</td></tr>`;
+      }).join('') + '</tbody>';
+  [...$('#fitt').querySelectorAll('tbody tr')].forEach((tr) => tr.onclick = () => { if (busy) return; opt.dflash = tr.dataset.df === 'true'; renderOpts(); });
+
   const mOn = calc(ctxTok, opt.dflash, true), others = S.mem.others || [], notes = [];
   if (others.length) notes.push(['bad', `A model is already running (radiance pid ${others.join(', ')}). Stop it in the control panel first: the card cannot hold two.`]);
-  if (mOn.spare < 0.125) notes.push(['bad', `<b>Run B does not fit at ${k}K.</b> Lower the context${opt.dflash ? ', switch to Standard,' : ''} or close GPU apps. Largest that fits now: ${bestOn ? bestOn + 'K' : 'none'}.`]);
+  if (mOn.spare < 0.125) notes.push(['bad', `<b>${opt.dflash ? 'DFlash-2' : 'Standard'} at ${k}K: run B (with Engram) does not fit.</b> Lower the context${opt.dflash ? ', pick Standard in the table,' : ''} or close GPU apps.`]);
   if (ps.tok && ps.tok > ctxTok * 0.9) notes.push(['bad', `The prompt alone is about ${fmtK(ps.tok)} tokens; ${k}K will not hold it. Pick a larger context.`]);
   else if (ps.tok && opt.max && ps.tok + opt.max > ctxTok) notes.push(['', `Prompt (about ${fmtK(ps.tok)}) + ${fmtK(opt.max)} new tokens is more than ${k}K: the answer may stop early at the context limit.`]);
-  notes.push(['plain', `Both runs use the same context, so run B sets the limit. ${GiB(S.mem.usedGiB ?? 0)} GiB is in use by other programs now. `
+  notes.push(['plain', `Click a row to use that decoding. An A/B runs both columns at the same context, so the run with Engram sets the limit. ${GiB(S.mem.usedGiB ?? 0)} GiB is in use by other programs now. `
     + 'These are estimates: once each model loads, the progress box shows what the engine really gave it (context, KV room, VRAM).']);
   $('#memNote').innerHTML = notes.map(([c, t]) => `<div class="note ${c}">${t}</div>`).join('');
   $('#run').disabled = busy || others.length > 0;
