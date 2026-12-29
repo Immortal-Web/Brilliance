@@ -10,6 +10,10 @@ your model the benefit is small: about 0.5% lower next-token loss on text at alp
 factual QA (your model already scores 98-100% there), a few odd answers, ~4% slower decoding and ~37% slower
 prefill of new text. Worth trying for curiosity; not a clear win to leave on.
 
+**Verdict after the follow-up tests (see "What it is good for" below):** leave it off for translation, review,
+proofreading and code. If you want it on, use alpha 0.6: the highest strength that showed no misreads, for a
+0.1% gain you will not notice.
+
 `DEVLOG.md` has the whole story, every test and its numbers.
 
 ## Folder layout
@@ -42,7 +46,7 @@ command. Not in the repository: `data\`, `bundle\`, `vec\` (generated vectors), 
 
 ### In your control panel (the "Brilliance Control Panel" desktop shortcut)
 
-Under **Server**: **Decoding** Standard or DFlash-2, **Engram memory** Off, 0.5 or 1.0 (recommended), then a
+Under **Server**: **Decoding** Standard or DFlash-2, **Engram memory** Off, 0.6 or 1.0 (1.0 is marked "not for proofreading"), then a
 **Context** size (the chips are dashed when that size does not fit right now; **Max** is the largest that does), and
 **Start server**. With DFlash-2 decoding is about 105 tok/s, without it about 38. The memory bar counts the adapter
 (+0.16 GiB), and the header shows "Engram on" while it runs. The panel (`Brilliance\ui`) writes
@@ -165,6 +169,7 @@ here; what does reproduce is a small, real improvement in predicting text.
 - At alpha 1.0 a strongly gated token can be misread: in a proofreading test the model saw a space before two
   periods and a capital "Can" that were not in the text (DEVLOG, "Phantom typos"). Stock, alpha 0.5 and the
   shuffled-row control read them correctly. Do not use alpha 1.0 for proofreading or other character-exact work.
+  The misreads start at alpha 0.7; 0.6 showed none (DEVLOG, "Strength sweep").
 - One card (tp 1). DFlash-2 works in its default chain mode; tree mode (`RADIANCE_MUSE_DRAFT_TREE=1`) is refused.
   With DFlash-2, greedy text can differ from the same setup without it: stock does that on this engine too.
 - The byte window of each sequence is kept per KV block (keyed by the block and its position), so prefix-cache
@@ -204,3 +209,33 @@ Then copy `build-win\hip\radiance_home_engram\{architectures,kernels}\*.dll` int
 and run `Install-Engram.ps1` again to put them into Brilliance.
 Tests: `build-win\hip\bin\eg_core_test.exe <engram-work\vec> <engram-work\bundle> --table` (host half against the
 Python reference) and `eg_gate_test.exe <engram-work\vec\gate>` (device gate on the card).
+
+## What it is good for
+
+Measured on this PC (DEVLOG has each run):
+
+| Test | What the graft did |
+|---|---|
+| English text prediction (docs, READMEs) | 0.5% better at alpha 1.0, 0.1% at 0.6: too small to notice in answers |
+| Factual QA | no more right answers; the gains are format (a short "Melville" for "Herman Melville") |
+| Korean source text (a translation A/B) | the gate fired on 2 of 3,467 Korean tokens: practically off |
+| Code (an SVG drawing, with DFlash-2) | the gate fired 0 times in 5,544 tokens of SVG; all 362 firings were in the English reasoning |
+| Where it fires at all | about 2% of tokens, mostly "the", "Let's", "be" and punctuation |
+| Proofreading at alpha 1.0 | it changes what the model reads at a few strongly gated tokens: phantom typos |
+
+| alpha | misreads (of 3 known spots) | text prediction vs off |
+|---|---|---|
+| 0.5 | 0 | no change |
+| 0.6 | 0 | 0.10% better |
+| 0.7 | 1 | 0.25% better |
+| 0.75 | 2 | 0.32% better |
+| 0.8 | 2 | 0.42% better |
+| 0.9 | 3 | 0.44% better |
+| 1.0 | 3 | 0.51% better |
+
+Why so little: Engram is meant to be trained together with its model, so the model learns to rely on the
+table. Here DeepSeek's table is grafted onto Muse through a small adapter after the fact; Muse never learned to
+lean on it, and the table knows almost nothing about Korean or SVG. The port itself is exact; the idea needs a
+model built for it. DFlash-2 is the feature that pays on this card (about 2.6x faster decoding), and the two
+run together.
+

@@ -51,9 +51,9 @@ RUNS = HERE / "runs"
 MODEL_ID = "muse-glimmer-1.5"
 SERVER_PORT = 8011
 
-DEFAULTS = {"max_tokens": 0, "effort": "low", "alpha": "1.0", "ctx": 32768, "dflash": False}   # max_tokens 0: auto
+DEFAULTS = {"max_tokens": 0, "effort": "low", "alpha": "0.6", "ctx": 32768, "dflash": False}   # max_tokens 0: auto
 EFFORTS = ("low", "medium", "high")
-ALPHAS = ("0.5", "1.0")
+ALPHAS = ("0.5", "0.6", "1.0")   # the page offers 0.6 and 1.0 (DEVLOG: strength sweep)
 ENGRAM_GIB = 0.16   # the adapter's device weights (two 6144 x 6656 bf16 matrices)
 # The control panel's memory model (Brilliance/ui/config.json), so both pages agree on what fits.
 MEM_DEFAULTS = {"cardTotalGiB": 15.92, "trunkGiB": 10.95, "withDrafterGiB": 12.9, "kvKiBPerToken": 6.6,

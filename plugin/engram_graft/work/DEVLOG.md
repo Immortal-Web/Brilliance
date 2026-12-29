@@ -382,3 +382,30 @@ hallucination in place of "I don't know"), and real costs (decode -3.6%, cold pr
   all 4 controls right. Stock, alpha 0.5 and alpha 1.0 with shuffled rows (EG_SHUFFLE=1): all 7 right.
   So the real rows at full strength change what the model reads at a strongly gated token. Proofreading and other
   character-exact work should not use alpha 1.0; alpha 0.5 avoided it here but showed no benefit in Phase 5 either.
+
+## 2026-12-29 Strength sweep (phantom typos vs likelihood)
+phantom/sweep.sh: the phantom questions (3 targets, 4 controls) and the Phase 5 KLD run at each alpha.
+| alpha | targets misread | controls | all-text dNLL (nats/token) [95% CI] | vs stock |
+|---|---|---|---|---|
+| 0.5 | 0 of 3 | 4/4 | -0.00015 [-0.00089, +0.00063] | 0.0% |
+| 0.6 | 0 of 3 | 4/4 | -0.00165 [-0.00271, -0.00072] | -0.10% |
+| 0.7 | 1 ("got it .") | 4/4 | -0.00409 [-0.00854, -0.00133] | -0.25% |
+| 0.75 | 2 | 4/4 | -0.00525 [-0.01115, -0.00174] | -0.32% |
+| 0.8 | 2 ("got it .", "Can") | 4/4 | -0.00698 [-0.01440, -0.00281] | -0.42% |
+| 0.9 | 3 | 4/4 | -0.00731 [-0.01612, -0.00210] | -0.44% |
+| 1.0 | 3 | 4/4 | -0.00841 [-0.01886, -0.00256] | -0.51% |
+At 0.9 the general proofread question also reported "You Can raise the kid." as a typo. Code gets no
+significant gain at any alpha. The highest alpha with no misread here is 0.6 (gain 0.1%); 3 target spots in one
+text cannot show it never misreads.
+
+## 2026-12-29 Code test, verdict, panel strength options
+- Pelican SVG A/B (compare/runs/20261229-165718; DFlash-2 both runs, 32K, alpha 1.0, reasoning high): 119 and
+  115 tok/s; both SVGs valid. Gate: 8 of 154 prompt tokens; 362 firings in the reasoning ("Let's" 152, commas,
+  periods, " be"); 0 in the 5,544 SVG tokens. With DFlash-2 the dump counts every verified row, rejected drafts
+  included (28,064 rows for 8,417 tokens), so rates are per row.
+- Verdict: no use found for translation (Korean is off), code (never fires), proofreading (alpha >= 0.7 misreads)
+  or QA (format only). README "What it is good for".
+- Brilliance\ui (backups *.before-alpha): Engram choices Off / 0.6 ("safe, tiny gain") / 1.0 ("not for
+  proofreading"), with a note under the switches; control.ps1 accepts 0.5, 0.6, 1.0. compare page: 0.6 (default) /
+  1.0. Tested on a second panel (port 8766): DFlash-2 + Engram 0.6 at 32K started (13.71 GiB held; the iGPU now
+  drives the display), log "alpha 0.6", test translation 94 tok/s. State and custom profile restored.
