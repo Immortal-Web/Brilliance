@@ -397,7 +397,10 @@ static Model g_model[MAX_SLOTS];
  * weight sidecar (engram_graft.l1.*); norm_e is the rows op's, read from the bundle. The rows op's
  * weight operand is an anchor: a second, host-placed view of the container's output_norm.weight,
  * which puts that op on the host and is not read (plugin/engram_graft/eg_plugin.cpp, kRowsO). One
- * card, no speculation: the window state is keyed by KV block and a tree verify would branch it. */
+ * card. Speculation as a chain only (DFlash-2's default; RADIANCE_MUSE_DRAFT_TREE=1 asks for trees): the
+ * rows op restores each step's byte window from the snapshot at the step's first position - 1, so the
+ * rows of rejected drafts are simply overwritten by the next step; a tree verify would put several
+ * tokens on one position, which that window cannot branch. */
 constexpr int64_t kEgDe = 6144;
 
 static int declare_graft(RadBuilder* b, Model& m, const RadModelMeta* meta, const RadBuildCtx* ctx) {
@@ -412,9 +415,9 @@ static int declare_graft(RadBuilder* b, Model& m, const RadModelMeta* meta, cons
                         "has %d\n", g.world);
         return RAD_E_UNSUPPORTED;
     }
-    if (ctx->max_spec > 0) {
-        fprintf(stderr, "radiance: museglimmer_ktq: engram-graft runs without speculation "
-                        "(num-speculative-tokens: 0); this serve drafts %d\n", ctx->max_spec);
+    if (ctx->max_spec > 0 && ctx->draft_tree != 0) {
+        fprintf(stderr, "radiance: museglimmer_ktq: engram-graft verifies drafts as a chain, not a tree; "
+                        "unset RADIANCE_MUSE_DRAFT_TREE (or num-speculative-tokens: 0)\n");
         return RAD_E_UNSUPPORTED;
     }
     if (g.n_layer < 2 || m.layers.size() < 2) return RAD_E_UNSUPPORTED;
@@ -493,6 +496,10 @@ static int declare_graft(RadBuilder* b, Model& m, const RadModelMeta* meta, cons
 
 static void issue_graft(RadCtx* c, const Model& m, const RadBatch* batch, int64_t T) {
     const Model::Graft& e = m.eg;
+    if (batch->spec_parent) {
+        rad_step_fail(c, "engram-graft: a tree verify step (spec_parent); the graft verifies chains only");
+        return;
+    }
     const RadKVGroupBatch* kvb = kv_batch(batch, m.kv_full);
     RAD_ISSUE_N(c, e.op_stage, T, praw(batch->token_ids, RAD_I32, T), praw(batch->positions, RAD_I32, T),
                 praw(batch->cu_seqlens, RAD_I32, batch->n_seq + 1),

@@ -331,3 +331,29 @@ hallucination in place of "I don't know"), and real costs (decode -3.6%, cold pr
   character 125 (wording); gate fired on 6.35% of prompt and 3.05% of generated tokens; the page's totals equal
   the engine's closing gate line (464 rows, 451 windows, 20 fired, mean 0.4167). Cancel during the first load:
   its radiance (pid 22016) stopped, nothing left running.
+
+## 2026-12-29 Engram in the user's own control panel (Brilliance\ui, port 8765)
+- The panel the user opens from the desktop ("Brilliance Control Panel" -> Brilliance\ui\control.ps1 +
+  index.html) is not Brilliance Desktop: it writes user\profiles\muse-uncensored-m335-custom.yaml from its
+  context slider and DFlash-2 box and starts serve.ps1 on it, so the installed engram profile never showed there.
+- Added (backups *.before-engram): an "Engram graft" checkbox with strength 1.0 / 0.5 and a "256K + Engram"
+  preset; Engram and DFlash-2 exclude each other; the memory estimate adds 0.16 GiB; the custom profile gets the
+  kernels line (engram_graft), the weight sidecar and plugin-options; state.json and the header carry Engram on;
+  a not-installed check (share\radiance-engram, bundle, catalog rows) disables the box with the reason.
+- Tested with a second copy of the panel on port 8766 (the user's own on 8765 left alone): 128K + Engram
+  started (pid 19364), header "Engram on (strength 1.0)", engine log "engram-graft on before layer 1",
+  generated profile has the three graft lines and num-speculative-tokens 0; test translation fine (34 tok/s incl.
+  first token); stopped from the panel; test panel quit; state.json and the custom profile restored byte-equal.
+
+## 2026-12-29 Engram with DFlash-2 (chain verify)
+- museglimmer_ktq.cpp: refuses only tree drafting (ctx->draft_tree), and fails a step that carries spec_parent.
+  logs/build-eg11.log; installed with Install-Engram.ps1.
+- harness/dfcheck.py, dfspeed.py: 8K context, headroom 128, batch 128 (512 left no VRAM for KV with the desktop on
+  the card), greedy, 256 tokens. Decode tok/s: stock 39.0, stock+DFlash 102.9, graft 37.5 (13 prompts each);
+  graft+DFlash 106.8 (the 10 short prompts only: KV had room for ~3K tokens, the ~4.8K prompts were refused).
+- Greedy text, DFlash on vs off: stock 8/13 identical (5/10 on the short ones), graft 6/10. The planned
+  "must be identical" gate therefore FAILED, but stock fails it too, so it cannot judge the graft.
+- Direct check instead: EG_DUMP of the graft+DFlash run (out/df-dump.txt), ref/check_dump.py: 7,789 rows, 385
+  restarts, 5,026 rows later overwritten, 0 row ids differ from the Python reference.
+- Not tested: long prompts with graft+DFlash, sampling (temperature > 0), answer quality with DFlash.
+- Panel (Brilliance\ui): Engram and DFlash-2 may both be ticked; two presets added.

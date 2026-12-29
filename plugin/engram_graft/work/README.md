@@ -40,7 +40,16 @@ command. Not in the repository: `data\`, `bundle\`, `vec\` (generated vectors), 
 
 ## Use it
 
-### In the Brilliance control panel
+### In your control panel (the "Brilliance Control Panel" desktop shortcut)
+
+Under **Server**: tick **Engram graft** (and pick its **strength**, 1.0 or 0.5), or press the **256K + Engram**
+preset, then **Start server**. It works with or without DFlash-2: about 105 tok/s decode with it, 38 without. The
+memory bar counts the adapter (+0.16 GiB), and
+the header shows "Engram on" while it runs. Untick it for your usual setups. The panel (`Brilliance\ui`) writes
+its `muse-uncensored-m335-custom` profile with the graft's lines; it needs the installer below to have run once.
+Its files before this change: `Brilliance\ui\control.ps1.before-engram`, `index.html.before-engram`.
+
+### In Brilliance Desktop
 
 Install it once (and again after a Brilliance update, which unpacks a new app folder without it):
 
@@ -145,8 +154,8 @@ here; what does reproduce is a small, real improvement in predicting text.
 
 ## Known limits
 
-- One card (tp 1) and no speculative decoding (`num-speculative-tokens: 0`, as in your profile): the graft
-  refuses other setups at startup rather than run wrongly.
+- One card (tp 1). DFlash-2 works in its default chain mode; tree mode (`RADIANCE_MUSE_DRAFT_TREE=1`) is refused.
+  With DFlash-2, greedy text can differ from the same setup without it: stock does that on this engine too.
 - The byte window of each sequence is kept per KV block (keyed by the block and its position), so prefix-cache
   hits restore it. A prefix that comes back from a disk tier of the prefix cache (not used in your profile)
   would start its window cold for one token run; tested only with the in-VRAM prefix cache.
