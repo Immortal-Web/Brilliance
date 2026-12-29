@@ -42,10 +42,10 @@ command. Not in the repository: `data\`, `bundle\`, `vec\` (generated vectors), 
 
 ### In your control panel (the "Brilliance Control Panel" desktop shortcut)
 
-Under **Server**: tick **Engram graft** (and pick its **strength**, 1.0 or 0.5), or press the **256K + Engram**
-preset, then **Start server**. It works with or without DFlash-2: about 105 tok/s decode with it, 38 without. The
-memory bar counts the adapter (+0.16 GiB), and
-the header shows "Engram on" while it runs. Untick it for your usual setups. The panel (`Brilliance\ui`) writes
+Under **Server**: **Decoding** Standard or DFlash-2, **Engram memory** Off, 0.5 or 1.0 (recommended), then a
+**Context** size (the chips are dashed when that size does not fit right now; **Max** is the largest that does), and
+**Start server**. With DFlash-2 decoding is about 105 tok/s, without it about 38. The memory bar counts the adapter
+(+0.16 GiB), and the header shows "Engram on" while it runs. The panel (`Brilliance\ui`) writes
 its `muse-uncensored-m335-custom` profile with the graft's lines; it needs the installer below to have run once.
 Its files before this change: `Brilliance\ui\control.ps1.before-engram`, `index.html.before-engram`.
 
@@ -79,12 +79,18 @@ profile with alpha 0.5. `Install-Engram.ps1 -Uninstall` removes all three (the c
 & "<root>\engram-work\Engram-Compare.ps1"
 ```
 
-(or double-click `Engram-Compare.cmd`). It opens a page on `http://127.0.0.1:8790` (this PC only). Stop any
-model running in Brilliance first, paste a prompt, press **Run A/B**. The page then:
+(or double-click `Engram-Compare.cmd`). It opens a page on `http://127.0.0.1:8790` (this PC only), in the
+control panel's style. Stop any model running in Brilliance first, paste a prompt, pick **Decoding** (Standard or
+DFlash-2, used for both runs), **Engram strength**, **Reasoning**, **Max new tokens** (Auto: until the answer ends
+or the context is full; or 4K, 16K, a custom number) and a **Context** from 8K to 256K. Two memory bars, one per
+run, show what each would hold on the card and the largest context that fits now; context chips are dashed when
+the run with Engram would not fit. Press **Run A/B**. The page then:
 
-1. loads Muse without the graft (your 256k profile on port 8011, with the context you pick), answers greedily,
-   unloads;
-2. loads it with the graft (the alpha you pick), answers the same way, unloads;
+1. loads Muse without the graft (your 256k profile on port 8011, with your context, and the control panel's
+   batch and headroom for it), answers greedily, unloads;
+2. loads it with the graft, answers the same way, unloads. For each load it shows what the engine really gave it:
+   the context limit, how many tokens its KV pool backs, the VRAM held, and after the answer how much of the
+   context the run used;
 3. shows both answers side by side with **Copy** buttons, and where they first differ;
 4. shows how often the memory gate fired, on the prompt's tokens and on the generated ones (reasoning + answer),
    how strongly, and on which tokens: the generated text with each token shaded by its gate value, and a table
@@ -93,7 +99,8 @@ model running in Brilliance first, paste a prompt, press **Run A/B**. The page t
    **Copy prompt**. **Blind** hides which answer had the graft (the key stays on the page); **Include the
    reasoning** adds each run's reasoning.
 
-With the model file in Windows' cache, a short prompt takes about 30 s in all (two loads of about 5 s). Every run
+With the model file in Windows' cache, a short prompt takes about 30 s in all (two loads of about 5 s); a
+7,400-token prompt took 68 s at 32K. Every run
 is kept in `compare\runs\<date-time>\` (prompt, both answers and reasonings, `gate.txt`, `result.json`, the two
 profiles and logs) and listed under **Earlier runs**. Cancel, or Ctrl-C in its window, stops the model it started.
 The gate numbers come from the plugin's per-token dump (`EG_GATE_DUMP`, with `engram-stats` on); they equal

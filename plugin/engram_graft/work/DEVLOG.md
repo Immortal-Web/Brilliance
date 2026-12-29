@@ -357,3 +357,14 @@ hallucination in place of "I don't know"), and real costs (decode -3.6%, cold pr
   restarts, 5,026 rows later overwritten, 0 row ids differ from the Python reference.
 - Not tested: long prompts with graft+DFlash, sampling (temperature > 0), answer quality with DFlash.
 - Panel (Brilliance\ui): Engram and DFlash-2 may both be ticked; two presets added.
+
+## 2026-12-29 Panel and compare page restyle
+- Brilliance\ui\index.html (backup index.html.before-redesign): Server options are two switches (Decoding,
+  Engram memory Off/0.5/1.0) and context chips that are dashed when they do not fit; the presets are gone.
+  Tested on a second panel (port 8766): Standard + Engram 1.0 + 32K started, log "engram-graft on".
+- compare\: same look; Decoding (DFlash-2 allowed), Max new tokens Auto/4K/16K/custom (was 16-32768, default
+  1024), context 8K-256K (was 8K-64K), a memory bar per run with the largest context that fits, and per load the
+  context limit, KV room (from the engine's "kv: the pool backs" line), VRAM held and context used. Profiles take
+  the control panel's Get-Plan batch and headroom. A request error now carries the server's reason.
+  Tested on port 8791: 7,397-token prompt, 32K, Standard: both loads 32,768 tokens of KV room, 11.98 / 12.13 GiB,
+  68 s in all. DFlash-2 through the page not run (it does not fit with the desktop on the 9070 XT).

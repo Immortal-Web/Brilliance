@@ -51,9 +51,66 @@ RUNS = HERE / "runs"
 MODEL_ID = "muse-glimmer-1.5"
 SERVER_PORT = 8011
 
-DEFAULTS = {"max_tokens": 1024, "effort": "low", "alpha": "1.0", "ctx": 16384}
+DEFAULTS = {"max_tokens": 0, "effort": "low", "alpha": "1.0", "ctx": 32768, "dflash": False}   # max_tokens 0: auto
 EFFORTS = ("low", "medium", "high")
 ALPHAS = ("0.5", "1.0")
+ENGRAM_GIB = 0.16   # the adapter's device weights (two 6144 x 6656 bf16 matrices)
+# The control panel's memory model (Brilliance/ui/config.json), so both pages agree on what fits.
+MEM_DEFAULTS = {"cardTotalGiB": 15.92, "trunkGiB": 10.95, "withDrafterGiB": 12.9, "kvKiBPerToken": 6.6,
+                "otherGiB": 0.64, "engineReserveGiB": 1.05}
+KV_LINE = re.compile(r"kv: the pool backs (\d+)% of the worst case \((\d+) sequences? all at (\d+) tokens\)")
+
+
+def mem_cfg() -> dict:
+    cfg = dict(MEM_DEFAULTS)
+    try:
+        got = json.loads((ROOT / "Brilliance" / "ui" / "config.json").read_text(encoding="utf-8-sig"))
+        cfg.update({k: float(got[k]) for k in MEM_DEFAULTS if k in got})
+    except (OSError, ValueError, TypeError):
+        pass
+    return cfg
+
+
+def read_gpu() -> dict:
+    """Dedicated VRAM in use on the busiest adapter, and the biggest users (Windows' GPU counters)."""
+    ps = ("$s = (Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage','\\GPU Process Memory(*)\\Dedicated Usage' "
+          "-ErrorAction SilentlyContinue).CounterSamples; "
+          "$a = $s | Where-Object { $_.Path -like '*adapter memory*' } | Sort-Object CookedValue -Descending | Select-Object -First 1; "
+          "$l = [regex]::Match($a.InstanceName, 'luid_0x[0-9a-f]+_0x[0-9a-f]+').Value; $per = @{}; "
+          "foreach ($x in ($s | Where-Object { $_.Path -like '*process memory*' -and $_.InstanceName -like \"*$l*\" })) { "
+          "$m = [regex]::Match($x.InstanceName, 'pid_(\\d+)'); if ($m.Success) { $per[[int]$m.Groups[1].Value] += $x.CookedValue } }; "
+          "$apps = @($per.Keys | ForEach-Object { [pscustomobject]@{ name = (Get-Process -Id $_ -ErrorAction SilentlyContinue).Name; gib = [math]::Round($per[$_] / 1GB, 2) } } | "
+          "Where-Object { $_.name -and $_.name -ne 'dwm' -and $_.gib -ge 0.05 } | Sort-Object gib -Descending | Select-Object -First 5); "
+          "[pscustomobject]@{ used = [math]::Round($a.CookedValue / 1GB, 3); apps = $apps } | ConvertTo-Json -Compress -Depth 3")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                           capture_output=True, text=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+        d = json.loads(r.stdout.strip() or "{}")
+        apps = d.get("apps") or []
+        if isinstance(apps, dict):
+            apps = [apps]
+        return {"usedGiB": float(d.get("used") or 0.0), "apps": apps, "at": time.time()}
+    except (subprocess.SubprocessError, ValueError, OSError):
+        return {"usedGiB": None, "apps": [], "at": time.time()}
+
+
+def plan(ctx: int, dflash: bool, used: float | None) -> dict:
+    """The control panel's Get-Plan for the run with Engram (the tighter one); both runs use its batch
+    and headroom, so prefill is chunked the same way in both."""
+    c = mem_cfg()
+    used = 1.5 if used is None else used
+    w = (c["withDrafterGiB"] if dflash else c["trunkGiB"]) + ENGRAM_GIB
+    spare = c["cardTotalGiB"] - used - c["engineReserveGiB"] - w - ctx * c["kvKiBPerToken"] / 1048576 - c["otherGiB"]
+    batch, extra = 512, 0.0
+    if dflash:
+        if spare >= 0.70:
+            batch, extra = 1024, 0.13
+    else:
+        batch = 1024
+        if spare >= 1.20:
+            batch, extra = 2048, 0.28
+    headroom = int(min(640, max(128, ((spare - extra) - 0.15) * 1024)))
+    return {"batch": batch, "headroom": headroom, "spareGiB": round(spare - extra, 2)}
 
 
 def graft_home() -> Path:
@@ -66,16 +123,21 @@ def graft_home() -> Path:
 
 # ------------------------------------------------------------------ profiles
 
-def make_profiles(run: Path, alpha: str, ctx: int) -> tuple[Path, Path]:
+def make_profiles(run: Path, alpha: str, ctx: int, dflash: bool, pl: dict) -> tuple[Path, Path]:
     text = USER_PROFILE.read_text(encoding="utf-8")
     for pat, new in ((r"(?m)^  port: \d+\n", f"  port: {SERVER_PORT}\n"),
-                     (r"(?m)^    max-model-len: \d+\n", f"    max-model-len: {ctx}\n")):
+                     (r"(?m)^    max-model-len: \d+\n", f"    max-model-len: {ctx}\n"),
+                     (r"(?m)^  gpu-headroom-mib: \d+\n", f"  gpu-headroom-mib: {pl['headroom']}\n"),
+                     (r"(?m)^    max-num-batched-tokens: \d+\n", f"    max-num-batched-tokens: {pl['batch']}\n"),
+                     (r"(?m)^    num-speculative-tokens: \S+\n",
+                      f"    num-speculative-tokens: {'auto' if dflash else 0}\n")):
         text, n = re.subn(pat, new, text, count=1)
         if n != 1:
             raise RuntimeError(f"{USER_PROFILE.name}: no single line matching {pat!r}")
     if "radiance-home" in text or re.search(r"(?m)^  kernels:", text):
         raise RuntimeError(f"{USER_PROFILE.name} sets radiance-home or kernels; this tool sets those itself")
-    head = f"# engram-compare test copy of {USER_PROFILE.name}: port {SERVER_PORT}, max-model-len {ctx}\n"
+    head = (f"# engram-compare test copy of {USER_PROFILE.name}: port {SERVER_PORT}, max-model-len {ctx}, "
+            f"DFlash-2 {'on' if dflash else 'off'}, batch {pl['batch']}, headroom {pl['headroom']} MiB\n")
     off = run / "off.yaml"
     off.write_text(head + text, encoding="utf-8", newline="\n")
     model = re.findall(r"(?m)^    model: .*\n", text)
@@ -165,6 +227,7 @@ class Job:
         self.lock = threading.Lock()
         self.id = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.run = RUNS / self.id
+        self.room: dict = {}   # per side: what the engine actually gave this run (context, KV room, VRAM)
 
     # -- bookkeeping
     def say(self, msg: str) -> None:
@@ -182,7 +245,10 @@ class Job:
     def state(self) -> dict:
         return {"id": self.id, "stage": self.stage, "stages": self.STAGES, "times": self.times,
                 "stage_secs": round(time.time() - self.stage_t0, 1), "secs": round(time.time() - self.t0, 1),
-                "log": self.log[-40:], "done": self.done, "error": self.error, "result": self.result}
+                "log": self.log[-40:], "done": self.done, "error": self.error, "room": self.room,
+                "plan": getattr(self, "plan", None),
+                "settings": {k: self.settings[k] for k in ("ctx", "max_tokens", "dflash", "alpha", "effort")},
+                "result": self.result}
 
     # -- server
     def start_server(self, profile: Path, graft: bool, log: Path) -> float:
@@ -207,8 +273,31 @@ class Job:
                 pass
             time.sleep(1.5)
         secs = time.time() - t
-        self.say(f"ready after {secs:.0f}s")
+        self.room["on" if graft else "off"] = self.read_room(log)
+        rm = self.room["on" if graft else "off"]
+        self.say(f"ready after {secs:.0f}s: context {rm.get('ctx')}, KV room {rm.get('kv_tokens')} tokens"
+                 f" ({rm.get('kv_pct')}%), {rm.get('vram_gib')} GiB VRAM held")
         return secs
+
+    def read_room(self, log: Path) -> dict:
+        """The context the server took, how many tokens its KV pool backs, and what it holds on the card."""
+        out: dict = {"ctx": self.settings["ctx"]}
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{SERVER_PORT}/v1/models", timeout=5) as r:
+                m = (json.loads(r.read()).get("data") or [{}])[0]
+            out["ctx"] = m.get("max_model_len") or out["ctx"]
+            if m.get("vram_bytes_per_card"):
+                out["vram_gib"] = round(m["vram_bytes_per_card"] / 2**30, 2)
+        except (OSError, ValueError):
+            pass
+        try:
+            hit = KV_LINE.search(log.read_text(encoding="utf-8", errors="replace"))
+            if hit:
+                pct, at = min(100, int(hit[1])), int(hit[3])
+                out["kv_pct"], out["kv_tokens"] = pct, int(at * pct / 100)
+        except OSError:
+            pass
+        return out
 
     def stop_server(self) -> None:
         p, self.proc = self.proc, None
@@ -227,13 +316,15 @@ class Job:
         s = self.settings
         msgs = ([{"role": "system", "content": s["system"]}] if s["system"].strip() else []) + \
                [{"role": "user", "content": s["prompt"]}]
-        body = {"model": MODEL_ID, "messages": msgs, "max_tokens": s["max_tokens"], "temperature": 0,
+        body = {"model": MODEL_ID, "messages": msgs, "temperature": 0,
                 "top_k": 1, "seed": 1, "reasoning_effort": s["effort"]}
+        if s["max_tokens"]:
+            body["max_tokens"] = s["max_tokens"]   # else the server's auto: until done or the context is full
         result: dict = {}
 
         def call():
             try:
-                result["r"] = srv.post(SERVER_PORT, "/v1/chat/completions", body, timeout=3600)
+                result["r"] = srv.post(SERVER_PORT, "/v1/chat/completions", body, timeout=6 * 3600)
             except BaseException as e:  # noqa: BLE001
                 result["e"] = e
         t = time.time()
@@ -244,7 +335,13 @@ class Job:
                 raise Cancelled()
             th.join(0.5)
         if "e" in result:
-            raise RuntimeError(f"the request failed: {result['e']}")
+            e = result["e"]
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", "replace")[:400]   # an HTTPError carries the server's reason
+            except Exception:  # noqa: BLE001
+                pass
+            raise RuntimeError(f"the request failed: {e} {detail}".strip())
         r = result["r"]
         secs = time.time() - t
         ch = r["choices"][0]
@@ -288,13 +385,17 @@ class Job:
         (self.run / "prompt.txt").write_text(s["prompt"], encoding="utf-8")
         if s["system"].strip():
             (self.run / "system.txt").write_text(s["system"], encoding="utf-8")
-        off_yaml, on_yaml = make_profiles(self.run, s["alpha"], s["ctx"])
+        self.plan = plan(s["ctx"], s["dflash"], s.get("used"))
+        off_yaml, on_yaml = make_profiles(self.run, s["alpha"], s["ctx"], s["dflash"], self.plan)
+        self.say(f"plan: context {s['ctx']}, DFlash-2 {'on' if s['dflash'] else 'off'}, batch {self.plan['batch']}, "
+                 f"headroom {self.plan['headroom']} MiB (estimated spare with Engram {self.plan['spareGiB']} GiB)")
         self.next()
 
         off_load = self.start_server(off_yaml, False, self.run / "off.log")
         self.next()
         off = self.ask()
         off["load_secs"] = round(off_load, 1)
+        off["room"] = self.room.get("off", {})
         self.next()
         self.stop_server()
         self.next()
@@ -305,6 +406,7 @@ class Job:
         self.next()
         on = self.ask()
         on["load_secs"] = round(on_load, 1)
+        on["room"] = self.room.get("on", {})
         self.next()
         self.stop_server()
         self.next()
@@ -318,7 +420,8 @@ class Job:
         if not same:
             a, b = off["answer"], on["answer"]
             div = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
-        self.result = {"id": self.id, "settings": {k: s[k] for k in ("max_tokens", "effort", "alpha", "ctx")},
+        self.result = {"id": self.id, "settings": {**{k: s[k] for k in ("max_tokens", "effort", "alpha", "ctx", "dflash")},
+                                                   "batch": self.plan["batch"], "headroom": self.plan["headroom"]},
                        "prompt": s["prompt"], "system": s["system"], "off": off, "on": on,
                        "identical": same, "reasoning_identical": off["reasoning"] == on["reasoning"],
                        "diverge_at": div, "gate": gate, "run_dir": str(self.run)}
@@ -340,36 +443,50 @@ class App:
     def __init__(self):
         self.job: Job | None = None
         self.lock = threading.Lock()
+        self.gpu = {"usedGiB": None, "apps": [], "at": 0.0}
+        threading.Thread(target=self._watch_gpu, daemon=True).start()
+
+    def _watch_gpu(self) -> None:
+        """Read the card every 8 s while no comparison runs (during one, our own model would be counted)."""
+        while True:
+            if not (self.job and not self.job.done):
+                self.gpu = read_gpu()
+            time.sleep(8)
 
     def run(self, body: dict) -> dict:
         prompt = str(body.get("prompt") or "")
         if not prompt.strip():
             raise ValueError("Paste a prompt first.")
         try:
-            max_tokens = int(body.get("max_tokens") or DEFAULTS["max_tokens"])
+            max_tokens = int(body.get("max_tokens") or 0)
             ctx = int(body.get("ctx") or DEFAULTS["ctx"])
         except (TypeError, ValueError):
             raise ValueError("Max tokens and context must be whole numbers.")
         effort = str(body.get("effort") or DEFAULTS["effort"])
         alpha = str(body.get("alpha") or DEFAULTS["alpha"])
-        if not 16 <= max_tokens <= 32768:
-            raise ValueError("Max tokens: 16 to 32768.")
-        if ctx not in (8192, 16384, 32768, 65536):
-            raise ValueError("Context: 8192, 16384, 32768 or 65536.")
+        dflash = bool(body.get("dflash"))
+        if not 8192 <= ctx <= 262144 or ctx % 1024:
+            raise ValueError("Context: 8K to 256K tokens, in steps of 1K.")
+        if max_tokens and not 16 <= max_tokens < ctx:
+            raise ValueError("Max tokens: leave it empty for auto, or 16 up to the context size.")
         if effort not in EFFORTS or alpha not in ALPHAS:
             raise ValueError("Unknown reasoning effort or alpha.")
         with self.lock:
             if self.job and not self.job.done:
                 raise ValueError("A comparison is already running.")
             self.job = Job({"prompt": prompt, "system": str(body.get("system") or ""), "max_tokens": max_tokens,
-                            "effort": effort, "alpha": alpha, "ctx": ctx})
+                            "effort": effort, "alpha": alpha, "ctx": ctx, "dflash": dflash,
+                            "used": self.gpu.get("usedGiB")})
             threading.Thread(target=self.job.go, daemon=True).start()
             return {"ok": True, "id": self.job.id}
 
     def state(self) -> dict:
         j = self.job
+        busy = bool(j and not j.done)
         return {"job": j.state() if j else None, "defaults": DEFAULTS, "efforts": EFFORTS, "alphas": ALPHAS,
-                "graft_home": str(graft_home()), "runs": list_runs()}
+                "graft_home": str(graft_home()), "runs": list_runs(),
+                "mem": {**self.gpu, "cfg": mem_cfg(), "engramGiB": ENGRAM_GIB, "busy": busy,
+                        "others": srv.running_radiance() if not busy else []}}
 
     def cancel(self) -> dict:
         if self.job and not self.job.done:
